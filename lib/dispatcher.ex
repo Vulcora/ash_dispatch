@@ -1611,7 +1611,9 @@ defmodule AshDispatch.Dispatcher do
         :slack_dm ->
           # The same body keys as `:slack` above, and no webhook URL: a DM is
           # addressed by the recipient's Slack user id and a bot token the
-          # worker reads from the environment. `slack_blocks` as declared.
+          # worker reads from the environment. `slack_blocks` with every string in
+          # them interpolated, so a `{{variable}}` in a block is filled in the
+          # same way as in the text.
           text =
             interpolate(
               content_config[:message] || content_config[:notification_message],
@@ -1621,7 +1623,7 @@ defmodule AshDispatch.Dispatcher do
           %{}
           |> maybe_put(:message, text)
           |> maybe_put(:notification_message, text)
-          |> maybe_put(:slack_blocks, content_config[:slack_blocks])
+          |> maybe_put(:slack_blocks, interpolate_blocks(content_config[:slack_blocks], context))
 
         :sms ->
           # See `:discord` above for why `maybe_put`.
@@ -1985,6 +1987,17 @@ defmodule AshDispatch.Dispatcher do
   end
 
   defp interpolate(value, _context), do: value
+
+  # Block Kit blocks are nested lists and maps; only their string VALUES are
+  # templates. Keys (`"type"`, `"text"`) and non-strings are left as they are.
+  defp interpolate_blocks(blocks, context) when is_list(blocks),
+    do: Enum.map(blocks, &interpolate_blocks(&1, context))
+
+  defp interpolate_blocks(%{} = map, context) when not is_struct(map),
+    do: Map.new(map, fn {key, value} -> {key, interpolate_blocks(value, context)} end)
+
+  defp interpolate_blocks(value, context) when is_binary(value), do: interpolate(value, context)
+  defp interpolate_blocks(value, _context), do: value
 
   # Translate content string via Gettext if a backend is configured.
   # The content string is the msgid, looked up in the configured domain

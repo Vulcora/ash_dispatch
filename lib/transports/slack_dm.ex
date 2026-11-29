@@ -87,7 +87,14 @@ defmodule AshDispatch.Transports.SlackDM do
       `request_timeout`) are retried instead, and `ratelimited` in the body is
       treated like a 429.
     * **other 4xx** — permanent, as in `AshDispatch.Workers.SendWebhook`.
-    * **5xx, timeouts, network errors** — `:failed` and retried by Oban.
+    * **5xx, and network errors before the message could have arrived** — a
+      refused connection, a name that did not resolve, or any network error
+      on `conversations.open` — `:failed` and retried by Oban.
+    * **No answer to `chat.postMessage`** — a timeout or a closed connection
+      after the request was sent. Slack may already have posted it, so it is
+      NOT retried: `:failed_permanent` with a reason that says the message may
+      have been delivered, and the job is cancelled. Whoever reads the
+      receipt can check the person's DM; nothing resends it on its own.
 
   ## Never twice
 
@@ -103,7 +110,14 @@ defmodule AshDispatch.Transports.SlackDM do
       `:failed_permanent` completes without a call to Slack, and a receipt left
       in `:sending` by an attempt that stopped half-way is never resumed — the
       message may already be in the DM, and a second copy is the one failure
-      this transport is built to avoid.
+      this transport is built to avoid;
+    * **after an unanswered post**: a timeout on `chat.postMessage` ends the
+      receipt instead of retrying it (see above).
+
+  One case is retried and can, rarely, post twice: a **5xx** from
+  `chat.postMessage`. Slack answering 5xx usually means nothing was posted,
+  and treating it as final would drop messages on every Slack incident, so
+  it is retried like every other 5xx in this library.
 
   ## Content
 

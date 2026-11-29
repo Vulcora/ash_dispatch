@@ -172,14 +172,19 @@ defmodule AshDispatch.Workers.SendSlackDM do
     * `%{kind: :ratelimited, retry_after: seconds}`
     * `%{kind: :slack, error: "user_not_found", method: "conversations.open"}`
     * `%{kind: :http, status: 503, method: "chat.postMessage"}`
-    * `%{kind: :transport, reason: term()}`
+    * `%{kind: :transport, reason: term()}` — nothing reached Slack, or it
+      happened on `conversations.open`
+    * `%{kind: :uncertain, reason: term()}` — `chat.postMessage` was sent and
+      no answer came back (a timeout, a closed connection); the message may
+      have been posted
   """
   @spec send_dm(String.t(), String.t(), String.t(), list() | nil) ::
           {:ok, map()} | {:error, map()}
   def send_dm(token, user_id, text, blocks \\ nil) do
     with {:ok, %{"channel" => %{"id" => dm_id}}} <-
            call(token, "conversations.open", %{"users" => user_id}),
-         {:ok, posted} <- call(token, "chat.postMessage", post_body(dm_id, text, blocks)) do
+         {:ok, posted} <-
+           token |> call("chat.postMessage", post_body(dm_id, text, blocks)) |> uncertain() do
       ts = posted["ts"]
       {:ok, %{id: ts, ts: ts, channel: posted["channel"] || dm_id}}
     else
@@ -190,6 +195,27 @@ defmodule AshDispatch.Workers.SendSlackDM do
         error
     end
   end
+
+  # A network error on `chat.postMessage` means one of two things: the request
+  # never left (the connection was refused, the host did not resolve), or it
+  # left and no answer came back — a timeout, a closed connection. In the
+  # second case Slack may already have posted the message, and Slack has no
+  # idempotency key that would make a second post harmless. So only the first
+  # kind stays retryable; everything else is `:uncertain` and is not posted
+  # again. `conversations.open` is not wrapped: opening a DM twice opens the
+  # same DM.
+  @not_sent_reasons [:econnrefused, :nxdomain, :ehostunreach, :enetunreach]
+
+  defp uncertain({:error, %{kind: :transport, reason: reason} = failure}) do
+    if transport_reason(reason) in @not_sent_reasons,
+      do: {:error, failure},
+      else: {:error, %{failure | kind: :uncertain}}
+  end
+
+  defp uncertain(result), do: result
+
+  defp transport_reason(%{reason: reason}), do: reason
+  defp transport_reason(reason), do: reason
 
   defp post_body(dm_id, text, nil), do: %{"channel" => dm_id, "text" => text}
 
@@ -269,6 +295,19 @@ defmodule AshDispatch.Workers.SendSlackDM do
     ReceiptStatus.mark_failed(receipt, reason)
     Logger.warning("Slack DM for receipt #{receipt.id} #{reason}; snoozing")
     {:snooze, seconds}
+  end
+
+  defp failed(receipt, %{kind: :uncertain} = failure, token) do
+    reason =
+      scrub(
+        "slack chat.postMessage: no answer (#{inspect(transport_reason(failure.reason))}) " <>
+          "after the message was sent; it may have been delivered, so it is not sent again",
+        token
+      )
+
+    ReceiptStatus.mark_failed_permanent(receipt, reason)
+    Logger.warning("Slack DM uncertain for receipt #{receipt.id}: #{reason}")
+    {:cancel, reason}
   end
 
   defp failed(receipt, failure, token) do

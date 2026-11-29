@@ -29,8 +29,9 @@ nothing moves for a host that does not declare a `:slack_dm` channel.
   error string (`user_not_found`, `invalid_auth`, `channel_not_found`,
   `not_in_channel`, …) on the receipt, and is permanent: `:failed_permanent`,
   no retry. A 429 snoozes the job for Slack's `Retry-After`; another 4xx is
-  permanent and a 5xx is retried, as in `SendWebhook`. Runs in the webhook
-  queue. See `AshDispatch.Transports.SlackDM`.
+  permanent and a 5xx is retried, as in `SendWebhook`. Every string in
+  `slack_blocks` is interpolated like the text, so `{{id}}` in a block is
+  filled in. Runs in the webhook queue. See `AshDispatch.Transports.SlackDM`.
 - **The token is never kept.** The job args carry only the variable's name,
   the worker reads the value when it sends, the receipt never holds it, and
   every log line that includes something the worker did not write is scrubbed
@@ -44,7 +45,17 @@ nothing moves for a host that does not declare a `:slack_dm` channel.
   recipient) receipt and is unique on it in every state, `:completed`
   included; a receipt that is already sent, skipped or failed for good is
   never posted again, and one left in `:sending` by an interrupted attempt is
-  not resumed.
+  not resumed. A `chat.postMessage` that gets no answer — a timeout or a
+  closed connection after the request was sent — may still have been posted,
+  so it is not retried either: the receipt becomes `:failed_permanent` with a
+  reason that says so. Only a network error that means the request never
+  reached Slack (a refused connection, an unresolved host) is retried. The one
+  case that can still, rarely, post twice is a 5xx from `chat.postMessage`,
+  which is retried like every 5xx.
+- **The sensitive-content scrub removes a Slack DM's blocks too.**
+  `AshDispatch.Workers.ScrubSensitiveContent` now subtracts `slack_blocks`
+  from a receipt's content along with the text, and picks up a receipt whose
+  only remaining copy is there.
 
 ## [0.9.4-rc.8] - 2026-11-24
 

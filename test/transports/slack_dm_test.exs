@@ -155,6 +155,43 @@ defmodule AshDispatch.Transports.SlackDMTest do
     end
   end
 
+  describe "blocks are templates" do
+    test "every string in an inline event's blocks is interpolated, keys and non-strings are not" do
+      context = %Context{
+        event_id: "order.shipped",
+        data: %{},
+        variables: %{id: "A-17", total: 120},
+        metadata: %{}
+      }
+
+      blocks = [
+        %{
+          type: "section",
+          text: %{type: "mrkdwn", text: "*Order {{id}}* has shipped"},
+          fields: [%{type: "mrkdwn", text: "Total: {{total}}"}, 42]
+        }
+      ]
+
+      channel = %{
+        channel()
+        | content: %{notification_message: "Order {{id}} has shipped", slack_blocks: blocks}
+      }
+
+      {_status, attrs} =
+        Dispatcher.build_receipt(context, channel, %{}, %{id: Ecto.UUID.generate()})
+
+      assert attrs.content.notification_message == "Order A-17 has shipped"
+
+      assert attrs.content.slack_blocks == [
+               %{
+                 type: "section",
+                 text: %{type: "mrkdwn", text: "*Order A-17* has shipped"},
+                 fields: [%{type: "mrkdwn", text: "Total: 120"}, 42]
+               }
+             ]
+    end
+  end
+
   describe "HTTP 429" do
     test "snoozes for Retry-After seconds and leaves the receipt claimable" do
       Req.Test.stub(__MODULE__, fn conn ->
@@ -255,7 +292,43 @@ defmodule AshDispatch.Transports.SlackDMTest do
       assert reload(receipt).status == :failed
     end
 
-    test "a timeout is retried" do
+    test "a timeout on chat.postMessage is not retried: it may have been posted" do
+      slack_ok(&Req.Test.transport_error(&1, :timeout))
+      receipt = receipt!()
+
+      assert {:cancel, reason} = SendSlackDM.perform(job(receipt))
+      assert reason =~ "may have been delivered"
+
+      ended = reload(receipt)
+      assert ended.status == :failed_permanent
+      assert ended.error_message =~ "not sent again"
+
+      # The first post did go out — that is the point.
+      assert_received {:slack, "/api/chat.postMessage", _, _}
+
+      # Nothing makes the next attempt post it again.
+      slack_ok()
+      assert :ok = SendSlackDM.perform(job(ended, 2))
+      refute_received {:slack, "/api/chat.postMessage", _, _}
+    end
+
+    test "a closed connection on chat.postMessage is uncertain too" do
+      slack_ok(&Req.Test.transport_error(&1, :closed))
+      receipt = receipt!()
+
+      assert {:cancel, _} = SendSlackDM.perform(job(receipt))
+      assert reload(receipt).status == :failed_permanent
+    end
+
+    test "a refused connection on chat.postMessage never reached Slack, and is retried" do
+      slack_ok(&Req.Test.transport_error(&1, :econnrefused))
+      receipt = receipt!()
+
+      assert {:error, _} = SendSlackDM.perform(job(receipt))
+      assert reload(receipt).status == :failed
+    end
+
+    test "a timeout on conversations.open is retried" do
       Req.Test.stub(__MODULE__, &Req.Test.transport_error(&1, :timeout))
       receipt = receipt!()
 
