@@ -7,6 +7,45 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4-rc.9] - 2026-11-29
+
+### Slack direct messages
+
+A new transport, `:slack_dm`, sends a notification to one person as a Slack
+direct message from the app's bot. It sits beside the webhook transport
+(`:slack`), which posts to a channel and is unchanged. No migration, and
+nothing moves for a host that does not declare a `:slack_dm` channel.
+
+### Added
+
+- **`:slack_dm`: a Slack DM, sent with a bot token.** The channel names the
+  environment variable that holds the token, `metadata: [bot_token_env:
+  "SLACK_BOT_TOKEN"]`, and the recipient's Slack user id comes from
+  `recipient_fields` (`slack_dm: [identifier: :slack_user_id]`). The worker,
+  `AshDispatch.Workers.SendSlackDM`, opens the DM with `conversations.open`
+  and posts with `chat.postMessage` — the text, plus `slack_blocks` when the
+  event has them — and reads Slack's `ok` field on both, because Slack answers
+  HTTP 200 to a call that failed. `ok: false` is a failure carrying Slack's own
+  error string (`user_not_found`, `invalid_auth`, `channel_not_found`,
+  `not_in_channel`, …) on the receipt, and is permanent: `:failed_permanent`,
+  no retry. A 429 snoozes the job for Slack's `Retry-After`; another 4xx is
+  permanent and a 5xx is retried, as in `SendWebhook`. Runs in the webhook
+  queue. See `AshDispatch.Transports.SlackDM`.
+- **The token is never kept.** The job args carry only the variable's name,
+  the worker reads the value when it sends, the receipt never holds it, and
+  every log line that includes something the worker did not write is scrubbed
+  of it.
+- **Nothing sent is a receipt that says why.** An unset variable, a channel
+  that names none, or a recipient without a Slack user id gives a `:skipped`
+  receipt with the reason, and nothing raises. A recipient without an id is
+  kept as a receipt rather than dropped, unlike other transports, because for
+  a DM it is the normal case and the receipt is where a host sees it.
+- **Never twice.** Each job carries an idempotency key for its (event,
+  recipient) receipt and is unique on it in every state, `:completed`
+  included; a receipt that is already sent, skipped or failed for good is
+  never posted again, and one left in `:sending` by an interrupted attempt is
+  not resumed.
+
 ## [0.9.4-rc.8] - 2026-11-24
 
 ### Content read back from the database

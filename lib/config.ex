@@ -860,13 +860,15 @@ defmodule AshDispatch.Config do
   where it was.
 
   `:slack`, `:discord` and `:webhook` all run in the webhook queue, because
-  they all run in `AshDispatch.Workers.SendWebhook`.
+  they all run in `AshDispatch.Workers.SendWebhook`. `:slack_dm` runs there
+  too (`AshDispatch.Workers.SendSlackDM`), so a host that runs the webhook
+  queue needs no new one.
   """
   @spec transport_queue(atom()) :: atom()
   def transport_queue(:email), do: Application.get_env(:ash_dispatch, :email_queue, :emails)
   def transport_queue(:sms), do: Application.get_env(:ash_dispatch, :sms_queue, :sms)
 
-  def transport_queue(transport) when transport in [:webhook, :slack, :discord] do
+  def transport_queue(transport) when transport in [:webhook, :slack, :discord, :slack_dm] do
     Application.get_env(:ash_dispatch, :webhook_queue, :webhooks)
   end
 

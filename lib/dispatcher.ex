@@ -20,6 +20,7 @@ defmodule AshDispatch.Dispatcher do
   - `:email` → `AshDispatch.Transports.Email` (async via Oban)
   - `:discord` → `AshDispatch.Transports.Discord` (async via Oban)
   - `:slack` → `AshDispatch.Transports.Slack` (async via Oban)
+  - `:slack_dm` → `AshDispatch.Transports.SlackDM` (async via Oban)
   - `:sms` → `AshDispatch.Transports.SMS` (async via Oban)
   - `:webhook` → `AshDispatch.Transports.Webhook` (async via Oban)
   - `:broadcast` → `AshDispatch.Transports.Broadcast` (lightweight, no receipt)
@@ -1071,43 +1072,61 @@ defmodule AshDispatch.Dispatcher do
     )
   rescue
     error ->
-      if Map.get(channel, :optional, false) do
-        Logger.info(
-          "Skipping optional channel — recipient has no #{channel.transport} identifier " <>
-            "(transport=#{channel.transport} audience=#{channel.audience})"
-        )
+      cond do
+        Map.get(channel, :optional, false) ->
+          Logger.info(
+            "Skipping optional channel — recipient has no #{channel.transport} identifier " <>
+              "(transport=#{channel.transport} audience=#{channel.audience})"
+          )
 
-        :skip
-      else
-        Logger.error("""
-        Failed to extract recipient identifier — SKIPPING THIS RECIPIENT
-        Transport: #{channel.transport}
-        Audience: #{channel.audience}
-        Recipient: #{AshDispatch.Log.recipient(recipient)}
-        Error: #{inspect(error)}
-        """)
+          :skip
 
-        # `:unreachable` and NOT `reraise`. The raise escaped `Enum.map/2` in
-        # `do_dispatch_channel/3` and took the WHOLE CHANNEL down — every other
-        # recipient included — even though that function already tolerates
-        # partial failure and returns success when at least one dispatch
-        # worked. One unreachable recipient must cost exactly one recipient.
-        #
-        # Seen at a consumer on 2026-09-02: an audience resolved to the buyer plus
-        # their company, the company was a login-less grouping row with no
-        # email, and the customer's order confirmation was never created. The
-        # buyer had a perfectly good address; they lost their letter to
-        # somebody else's missing one.
-        #
-        # The error is still logged, and loudly — the change is who pays for
-        # it.
-        #
-        # A distinct atom from the `optional: true` case above: that one is a
-        # deliberate skip and counts as success, this one is a failure that
-        # happens to be survivable. Collapsing them would report a channel as
-        # delivered when nobody could be reached.
-        :unreachable
+        # A Slack DM recipient without a Slack user id is the normal case — not
+        # everybody has linked an account — and the receipt is where a host
+        # sees it: `AshDispatch.Transports.SlackDM` skips it with
+        # "recipient has no Slack user id" instead of the recipient vanishing.
+        channel.transport == :slack_dm ->
+          Logger.info(
+            "Slack DM recipient has no Slack user id (or recipient_fields names no " <>
+              ":slack_dm identifier); the receipt will be skipped (audience=#{channel.audience})"
+          )
+
+          AshDispatch.Transports.SlackDM.missing_recipient()
+
+        true ->
+          unreachable_recipient(recipient, channel, error)
       end
+  end
+
+  defp unreachable_recipient(recipient, channel, error) do
+    Logger.error("""
+    Failed to extract recipient identifier — SKIPPING THIS RECIPIENT
+    Transport: #{channel.transport}
+    Audience: #{channel.audience}
+    Recipient: #{AshDispatch.Log.recipient(recipient)}
+    Error: #{inspect(error)}
+    """)
+
+    # `:unreachable` and NOT `reraise`. The raise escaped `Enum.map/2` in
+    # `do_dispatch_channel/3` and took the WHOLE CHANNEL down — every other
+    # recipient included — even though that function already tolerates
+    # partial failure and returns success when at least one dispatch
+    # worked. One unreachable recipient must cost exactly one recipient.
+    #
+    # Seen at a consumer on 2026-09-02: an audience resolved to the buyer plus
+    # their company, the company was a login-less grouping row with no
+    # email, and the customer's order confirmation was never created. The
+    # buyer had a perfectly good address; they lost their letter to
+    # somebody else's missing one.
+    #
+    # The error is still logged, and loudly — the change is who pays for
+    # it.
+    #
+    # A distinct atom from the `optional: true` case above: that one is a
+    # deliberate skip and counts as success, this one is a failure that
+    # happens to be survivable. Collapsing them would report a channel as
+    # delivered when nobody could be reached.
+    :unreachable
   end
 
   # Extract recipient name using RecipientExtractor (returns nil if not configured)
@@ -1588,6 +1607,21 @@ defmodule AshDispatch.Dispatcher do
           |> maybe_put(:message, text)
           |> maybe_put(:notification_message, text)
           |> Map.put(:webhook_url, channel.webhook_url)
+
+        :slack_dm ->
+          # The same body keys as `:slack` above, and no webhook URL: a DM is
+          # addressed by the recipient's Slack user id and a bot token the
+          # worker reads from the environment. `slack_blocks` as declared.
+          text =
+            interpolate(
+              content_config[:message] || content_config[:notification_message],
+              context
+            )
+
+          %{}
+          |> maybe_put(:message, text)
+          |> maybe_put(:notification_message, text)
+          |> maybe_put(:slack_blocks, content_config[:slack_blocks])
 
         :sms ->
           # See `:discord` above for why `maybe_put`.
@@ -2121,7 +2155,7 @@ defmodule AshDispatch.Dispatcher do
             notification_type: get_notification_type(module, context)
           }
 
-        transport when transport in [:slack, :discord] ->
+        transport when transport in [:slack, :slack_dm, :discord] ->
           # The other half of the same mismatch the inline branches carried.
           # These two transports read the body from `:notification_message` —
           # Slack's `"text"`, Discord's `"content"` — and both fell through to
