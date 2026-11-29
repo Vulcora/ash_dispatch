@@ -8,13 +8,14 @@ defmodule AshDispatch.Transport.RegistryTest do
 
   alias AshDispatch.Transport.Registry
 
-  test "all/0 returns all 9 known transport modules" do
+  test "all/0 returns all 10 known transport modules" do
     all = Registry.all()
-    assert length(all) == 9
+    assert length(all) == 10
     assert AshDispatch.Transports.InApp in all
     assert AshDispatch.Transports.Email in all
     assert AshDispatch.Transports.Discord in all
     assert AshDispatch.Transports.Slack in all
+    assert AshDispatch.Transports.SlackDM in all
     assert AshDispatch.Transports.SMS in all
     assert AshDispatch.Transports.Push in all
     assert AshDispatch.Transports.Webhook in all
@@ -33,6 +34,7 @@ defmodule AshDispatch.Transport.RegistryTest do
              :oban,
              :push,
              :slack,
+             :slack_dm,
              :sms,
              :webhook
            ]
@@ -63,6 +65,7 @@ defmodule AshDispatch.Transport.RegistryTest do
       assert Registry.skip_receipt?(:email) == false
       assert Registry.skip_receipt?(:discord) == false
       assert Registry.skip_receipt?(:slack) == false
+      assert Registry.skip_receipt?(:slack_dm) == false
       assert Registry.skip_receipt?(:sms) == false
       assert Registry.skip_receipt?(:push) == false
       assert Registry.skip_receipt?(:webhook) == false
@@ -85,6 +88,7 @@ defmodule AshDispatch.Transport.RegistryTest do
                :in_app,
                :push,
                :slack,
+               :slack_dm,
                :sms,
                :webhook
              ]

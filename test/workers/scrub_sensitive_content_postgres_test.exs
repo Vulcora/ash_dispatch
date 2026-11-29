@@ -167,6 +167,38 @@ defmodule AshDispatch.Workers.ScrubSensitiveContentPostgresTest do
     assert content == %{"transport" => "slack"}
   end
 
+  test "a sensitive Slack DM receipt loses its blocks with its text" do
+    # `:slack_dm` keeps Block Kit blocks in `content` beside the text, and a
+    # block is rendered content like any other: "*Your code is 123456*".
+    receipt!(1,
+      body_text: nil,
+      body_html: nil,
+      content: ~s({
+        "message": "Your code is 123456",
+        "notification_message": "Your code is 123456",
+        "slack_blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": "*Your code is 123456*"}}],
+        "transport": "slack_dm"
+      })
+    )
+
+    assert scrub() == 1
+    assert {@marker, nil, content} = row(1)
+    assert content == %{"transport" => "slack_dm"}
+  end
+
+  test "picks up a receipt whose only remaining copy is slack_blocks" do
+    receipt!(1,
+      body_text: @marker,
+      body_html: nil,
+      content:
+        ~s({"slack_blocks": [{"type": "section", "text": {"type": "mrkdwn", "text": "123456"}}]})
+    )
+
+    assert scrub() == 1
+    assert {@marker, nil, content} = row(1)
+    assert content == %{}
+  end
+
   test "picks up a receipt whose only remaining copy is notification_message" do
     # What a receipt scrubbed by a version that did not know the key looks
     # like: `message` gone, `notification_message` left behind. The where
