@@ -77,6 +77,27 @@ defmodule AshDispatch.Helpers.CounterLoader do
       end
 
   The CounterLoader automatically discovers and uses these definitions!
+
+  ## When this cannot answer, and what to call instead
+
+  Three things this needs, and a host that has none of them gets an empty
+  map rather than its counters:
+
+    * **`:user_module`.** The user is loaded here, to be checked against the
+      audience and to be the actor of the count.
+    * **An audience with a filter.** Membership is decided by running the
+      audience's own filter against that one user. An audience configured as
+      a function or an MFA resolver has no filter to run, so it fails closed:
+      no counter, and a line in the log saying which audience and why.
+    * **One tenant for the whole call.** `:tenant` is a single value, so a
+      user who is in the audience of several tenants at once is read in one
+      of them per call.
+
+  `AshDispatch.Counters` is what a host calls then. `recipients/2` and
+  `value/3` there are the library's own resolution and the library's own
+  count — the same two the broadcast makes, because the broadcast makes them
+  through that module — so the first number on a screen and the first update
+  to it cannot be worked out two different ways.
   """
 
   alias AshDispatch.Config

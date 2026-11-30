@@ -871,6 +871,62 @@ end
 
 **Zero configuration needed!** Just define counters in resources, they're automatically available.
 
+### When it cannot answer: `AshDispatch.Counters`
+
+`CounterLoader` needs three things, and a host without them gets an empty map
+rather than its counters:
+
+- **`:user_module`**, to load the user, check it against the audience and be
+  the actor of the count;
+- **an audience with a filter**, because membership is decided by running the
+  audience's own filter against that one user. An audience configured as a
+  function or an MFA resolver has no filter to run, so it fails closed: no
+  counter, and a line in the log saying which audience and why;
+- **one tenant per call**, because `:tenant` is a single value.
+
+A host whose audience is a question only its own code can answer — "the staff
+of this company who hold this permission" — is such a host. It calls
+`AshDispatch.Counters` instead, which is the **same** resolution and the
+**same** count the broadcast makes, because the broadcast makes them through
+that module:
+
+```elixir
+counters = AshDispatch.Counters.declared(MyApp.Access.Controller)
+
+for counter <- counters, into: %{} do
+  {counter.counter_name || counter.name,
+   AshDispatch.Counters.value(counter, recipient, tenant: company)}
+end
+```
+
+`AshDispatch.Counters.recipients(counter, tenant: company)` answers who a
+broadcast of that counter would go to, in the shape the count wants as an
+actor — so a `scope` that reads something off the actor reads the same thing
+on the first render as it does on every update after it.
+
+**Why this matters more than it sounds.** A counter is declared once and read
+twice: once to put a number on a screen, once to say the number moved. Where
+those two readings are two pieces of code they drift, and a counter whose
+first value disagrees with its first update is worse than no counter — the
+number moves on its own and nobody can say which reading was right.
+
+### The tenant reaches your broadcast function
+
+`counter_broadcast_fn` is given the action's tenant in the metadata:
+
+```elixir
+def broadcast_counter(user_id, counter_name, value, opts) do
+  %{invalidate_queries: keys, tenant: tenant} = Keyword.fetch!(opts, :metadata)
+  ...
+end
+```
+
+`nil` for a host whose counted resources are not per tenant, which is every
+host that does nothing. For a per-tenant host it is the tenant the action ran
+in — and a client that keeps what it has read per tenant needs it: without it,
+"there are two now" is a number about one of several places and the client
+cannot tell which.
+
 ---
 
 ## Configuration

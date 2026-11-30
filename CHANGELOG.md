@@ -7,6 +7,51 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### A counter read the same way twice
+
+A counter is declared once and read twice: once to put a number on a screen,
+once to say that the number moved. Those were two pieces of code — the count
+in `Notifier.CounterHandler` and the count in `Helpers.CounterLoader` — and
+two readings of one declaration drift. A counter whose first value disagrees
+with its first update is worse than no counter at all: the number moves on its
+own and nobody can say which of the two readings was right.
+
+Still a patch. No migration, no column, no DSL option, and nothing a host has
+to change.
+
+#### Added
+
+- **`AshDispatch.Counters`** — the resolution and the count, made once and
+  public. `declared/1` answers a resource's counters with `:resource` filled
+  in, `recipients/2` answers who a broadcast would go to, and `value/3`
+  answers what a counter is for one of them right now. The broadcast makes
+  both calls through this module, so a host that reads a counter here reads it
+  with the very code that broadcasts it.
+
+  This is what a host calls when `CounterLoader` cannot answer, which is
+  commoner than it looks: the loader needs `:user_module`, it decides audience
+  membership by running the audience's **filter** against one user — so an
+  audience that is a function or an MFA resolver fails closed — and it takes
+  one tenant per call. A host whose audience is a question only its own code
+  can answer ("the staff of this company who hold this permission") has none
+  of the three.
+
+- **The action's tenant reaches `counter_broadcast_fn`**, as `:tenant` in the
+  metadata map it is already given. `nil` for a host whose counted resources
+  are not per tenant, which is every host that does nothing. For a per-tenant
+  host it is the one thing the broadcast was missing: a client that keeps what
+  it has read per tenant cannot place "there are two now" without it.
+
+#### Fixed
+
+- **A counter whose audience resolves to nobody no longer warns.** The counter
+  path borrowed a channel's recipient resolution, and a channel with no
+  recipients is a letter nobody gets and worth saying so. A counter with no
+  recipients is "nobody at this company holds that permission" — an ordinary
+  state of the world, written to the log on every single action. The
+  synthesized channel is marked optional, which is what that warning already
+  reads.
+
 ## [0.9.4-rc.6] - 2026-11-23
 
 ### The host's own surface
