@@ -410,9 +410,14 @@ defmodule AshDispatch.Helpers.CounterLoader do
   #   scope: expr(user_id == ^actor(:id))
   #   scope: expr(region == ^actor(:region))
   #   scope: expr(assigned_support.team_id == ^actor(:team_id))
+  # The actor's values are put into the expression, for the reason
+  # `AshDispatch.Counters` gives at the same line: `^actor(:field)` is a
+  # template, Ash fills one in the filters it builds itself and not in one a
+  # caller hands to `Ash.Query.filter/2`, and left unfilled it reached the
+  # data layer and raised.
   defp apply_scope_expression(query, scope_expr, actor) do
     query
     |> Ash.Query.set_context(%{actor: actor})
-    |> Ash.Query.filter(^scope_expr)
+    |> Ash.Query.filter(^Ash.Expr.fill_template(scope_expr, actor, %{}, %{}))
   end
 end

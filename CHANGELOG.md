@@ -19,7 +19,7 @@ own and nobody can say which of the two readings was right.
 Still a patch. No migration, no column, no DSL option, and nothing a host has
 to change.
 
-#### Added
+### Added
 
 - **`AshDispatch.Counters`** — the resolution and the count, made once and
   public. `declared/1` answers a resource's counters with `:resource` filled
@@ -42,7 +42,18 @@ to change.
   host it is the one thing the broadcast was missing: a client that keeps what
   it has read per tenant cannot place "there are two now" without it.
 
-#### Fixed
+### Fixed
+
+- **`scope:` never reached the data layer, so no scoped counter has ever
+  answered its own number.** `scope: expr(region == ^actor(:region))` is what
+  the DSL documents and three guides teach, and `^actor(:field)` in an
+  expression is a *template*: Ash fills one in the filters it builds itself —
+  a policy's, a relationship's, a resource's base filter — and not in one a
+  caller hands to `Ash.Query.filter/2`. Both the broadcast and the loader
+  handed it over unfilled, so against AshPostgres every scoped counter raised
+  `Unsupported expression in AshPostgres.SqlImplementation query: {:_actor,
+  :region}`, was rescued, and broadcast **0 to everybody**. The actor's values
+  are put into the expression before it is applied.
 
 - **A counter whose audience resolves to nobody no longer warns.** The counter
   path borrowed a channel's recipient resolution, and a channel with no

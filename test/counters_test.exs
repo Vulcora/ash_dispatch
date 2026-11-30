@@ -32,6 +32,8 @@ defmodule AshDispatch.CountersTest do
       data_layer: Ash.DataLayer.Ets,
       extensions: [AshDispatch.Resource]
 
+    require Ash.Expr
+
     ets do
       private? true
     end
@@ -77,6 +79,15 @@ defmodule AshDispatch.CountersTest do
         query_filter: [done: false],
         audience: :nobody,
         authorize?: false
+
+      # The DSL's own documented shape for "what subset do we WANT to count":
+      # an expression reading a value off the recipient.
+      counter :my_team_tasks,
+        trigger_on: [:create, :finish],
+        query_filter: [done: false],
+        scope: Ash.Expr.expr(team == ^Ash.Expr.actor(:team)),
+        audience: :teams,
+        authorize?: false
     end
   end
 
@@ -91,6 +102,10 @@ defmodule AshDispatch.CountersTest do
     end
 
     def none(_context), do: []
+
+    def teams(_context) do
+      [%{id: "north-lead", team: "north"}, %{id: "south-lead", team: "south"}]
+    end
   end
 
   setup do
@@ -105,7 +120,8 @@ defmodule AshDispatch.CountersTest do
 
     put(:audiences,
       watchers: {Watchers, :of, [:context]},
-      nobody: {Watchers, :none, [:context]}
+      nobody: {Watchers, :none, [:context]},
+      teams: {Watchers, :teams, [:context]}
     )
 
     :ok
@@ -162,6 +178,29 @@ defmodule AshDispatch.CountersTest do
     end
   end
 
+  describe "a scope expression reading a value off the recipient" do
+    test "narrows the count to that recipient, and reaches the data layer at all" do
+      create!("north one", "north", "north")
+      create!("north two", "north", "north")
+      create!("south one", "north", "south")
+
+      assert_receive {:counter, "north-lead", :my_team_tasks, 2, _}, 1000
+      assert_receive {:counter, "south-lead", :my_team_tasks, 1, _}, 1000
+    end
+
+    test "and value/3 answers the same, so the first number is the pushed one" do
+      create!("north one", "north", "north")
+      create!("south one", "north", "south")
+      drain()
+
+      counter = counter_named(:my_team_tasks)
+
+      assert Counters.value(counter, %{id: "north-lead", team: "north"}, tenant: "north") == 1
+      assert Counters.value(counter, %{id: "south-lead", team: "south"}, tenant: "north") == 1
+      assert Counters.value(counter, %{id: "none", team: "west"}, tenant: "north") == 0
+    end
+  end
+
   describe "a counter nobody is in the audience of" do
     test "says nothing, because that is an ordinary state of the world" do
       log =
@@ -183,7 +222,7 @@ defmodule AshDispatch.CountersTest do
 
   describe "declared/1" do
     test "fills in the resource a counter counts" do
-      assert Enum.map(Counters.declared(Task), & &1.resource) == [Task, Task]
+      assert Enum.map(Counters.declared(Task), & &1.resource) == [Task, Task, Task]
     end
 
     test "answers [] for a resource with no counters" do
@@ -207,9 +246,9 @@ defmodule AshDispatch.CountersTest do
     end
   end
 
-  defp create!(title, tenant) do
+  defp create!(title, tenant, team \\ nil) do
     Task
-    |> Ash.Changeset.for_create(:create, %{title: title}, tenant: tenant)
+    |> Ash.Changeset.for_create(:create, %{title: title, team: team}, tenant: tenant)
     |> Ash.create!(authorize?: false)
   end
 

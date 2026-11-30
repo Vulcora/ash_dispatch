@@ -288,10 +288,23 @@ defmodule AshDispatch.Counters do
       query
   end
 
+  # **The actor's values are put into the expression here**, and that is not a
+  # tidying. `scope: expr(region == ^actor(:region))` is what the DSL
+  # documents, and `^actor(:field)` in an expression is a *template*: Ash
+  # fills one in the filters it builds itself - a policy's, a relationship's,
+  # a resource's base filter - and not in one a caller hands to
+  # `Ash.Query.filter/2`. So the template reached the data layer intact and
+  # **no counter with a `scope` has ever answered its own number**: against
+  # AshPostgres every one of them raised `Unsupported expression in
+  # AshPostgres.SqlImplementation query: {:_actor, :region}`, was rescued by
+  # the caller below, and broadcast 0 to everybody.
+  #
+  # The actor stays in the context as well, for the expressions Ash does fill
+  # itself once the query runs.
   defp apply_scope_expression(query, scope_expr, recipient) do
     query
     |> Ash.Query.set_context(%{actor: recipient})
-    |> Ash.Query.filter(^scope_expr)
+    |> Ash.Query.filter(^Ash.Expr.fill_template(scope_expr, recipient, %{}, %{}))
   end
 
   defp apply_filter_by_record(query, _record, nil, _counter_name), do: query
