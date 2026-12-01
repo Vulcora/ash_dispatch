@@ -514,12 +514,12 @@ defmodule AshDispatch.Event.Helpers do
       evaluate_user_filter(user, [admin: true, archived: false])
       #=> true/false
 
-      # In a tenant, when the host's user resource is per tenant (0.9.4)
+      # In a tenant, when the host's user resource is per tenant (0.10.0)
       evaluate_user_filter(user, [admin: true], tenant)
 
   Returns true if user matches the filter, false otherwise.
 
-  `tenant` defaults to `nil`, which is what every caller passed before 0.9.4
+  `tenant` defaults to `nil`, which is what every caller passed before 0.10.0
   and what a host without multitenancy wants: the read then takes no tenant at
   all, as it always did. For a host whose users ARE per tenant it is not
   optional — the query raises `Ash.Error.Invalid.TenantRequired`, the rescue

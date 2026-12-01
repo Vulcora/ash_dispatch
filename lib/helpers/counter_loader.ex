@@ -77,6 +77,27 @@ defmodule AshDispatch.Helpers.CounterLoader do
       end
 
   The CounterLoader automatically discovers and uses these definitions!
+
+  ## When this cannot answer, and what to call instead
+
+  Three things this needs, and a host that has none of them gets an empty
+  map rather than its counters:
+
+    * **`:user_module`.** The user is loaded here, to be checked against the
+      audience and to be the actor of the count.
+    * **An audience with a filter.** Membership is decided by running the
+      audience's own filter against that one user. An audience configured as
+      a function or an MFA resolver has no filter to run, so it fails closed:
+      no counter, and a line in the log saying which audience and why.
+    * **One tenant for the whole call.** `:tenant` is a single value, so a
+      user who is in the audience of several tenants at once is read in one
+      of them per call.
+
+  `AshDispatch.Counters` is what a host calls then. `recipients/2` and
+  `value/3` there are the library's own resolution and the library's own
+  count — the same two the broadcast makes, because the broadcast makes them
+  through that module — so the first number on a screen and the first update
+  to it cannot be worked out two different ways.
   """
 
   alias AshDispatch.Config
@@ -84,7 +105,6 @@ defmodule AshDispatch.Helpers.CounterLoader do
 
   require Logger
   require Ash.Query
-  import Ash.Expr
 
   @doc """
   Load all counter values for a specific user.
@@ -99,7 +119,7 @@ defmodule AshDispatch.Helpers.CounterLoader do
   - `:domains` - List of Ash domains to search for resources (defaults to all configured domains)
   - `:tenant` - the tenant to count in. Needed when the counted resources, or
     the user resource, are per tenant; ignored for those that are not.
-    Since 0.9.4
+    Since 0.10.0
 
   ## Examples
 
@@ -378,27 +398,10 @@ defmodule AshDispatch.Helpers.CounterLoader do
     )
   end
 
-  # Apply query_filter handling list values with `in` (matching BroadcastCounterUpdate).
-  defp apply_query_filter(query, nil), do: query
-  defp apply_query_filter(query, []), do: query
-
-  defp apply_query_filter(query, query_filter) when is_list(query_filter) do
-    if Keyword.keyword?(query_filter) do
-      Enum.reduce(query_filter, query, fn {field, value}, acc_query ->
-        if is_list(value) do
-          Ash.Query.filter(acc_query, ^ref(field) in ^value)
-        else
-          Ash.Query.filter(acc_query, ^ref(field) == ^value)
-        end
-      end)
-    else
-      query
-    end
-  end
-
-  defp apply_query_filter(query, query_filter) do
-    Ash.Query.filter(query, ^query_filter)
-  end
+  # The same filter the broadcast applies (`AshDispatch.CounterFilter`), so the
+  # first count and every update after it count the same rows.
+  defp apply_query_filter(query, query_filter),
+    do: AshDispatch.CounterFilter.apply(query, query_filter)
 
   # Apply scope expression with actor context.
   #
@@ -407,9 +410,14 @@ defmodule AshDispatch.Helpers.CounterLoader do
   #   scope: expr(user_id == ^actor(:id))
   #   scope: expr(region == ^actor(:region))
   #   scope: expr(assigned_support.team_id == ^actor(:team_id))
+  # The actor's values are put into the expression, for the reason
+  # `AshDispatch.Counters` gives at the same line: `^actor(:field)` is a
+  # template, Ash fills one in the filters it builds itself and not in one a
+  # caller hands to `Ash.Query.filter/2`, and left unfilled it reached the
+  # data layer and raised.
   defp apply_scope_expression(query, scope_expr, actor) do
     query
     |> Ash.Query.set_context(%{actor: actor})
-    |> Ash.Query.filter(^scope_expr)
+    |> Ash.Query.filter(^Ash.Expr.fill_template(scope_expr, actor, %{}, %{}))
   end
 end

@@ -10,7 +10,7 @@ defmodule AshDispatch.Tenancy do
   tenant's action landed in `public`, and `ScrubSensitiveContent` never reached
   a tenant schema at all.
 
-  0.9.4 carries the tenant through the whole flow. This module is the one place
+  0.10.0 carries the tenant through the whole flow. This module is the one place
   that decides whether to, and it is deliberately small, because it carries the
   whole compatibility story:
 
@@ -265,7 +265,7 @@ defmodule AshDispatch.Tenancy do
   The tenant an Oban job says to work in — the one place a tenant reaches the
   library from storage rather than from a running dispatch.
 
-  - `{:ok, nil}` — the job carries none. Every job enqueued before 0.9.4
+  - `{:ok, nil}` — the job carries none. Every job enqueued before 0.10.0
     carries none, which is exactly today's behaviour, and that is what makes
     this safe to deploy while jobs are in flight.
   - `{:ok, tenant}` — the host recognises it, or has not said what its tenants

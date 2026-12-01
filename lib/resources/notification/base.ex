@@ -41,7 +41,7 @@ defmodule AshDispatch.Resources.Notification.Base do
     when the consumer app already owns that table for a legacy notification
     system and ash_dispatch needs to coexist (e.g., `table: "dispatch_notifications"`).
   - `:multitenancy` - `:context` puts notifications in one schema per tenant
-    (since 0.9.4). Absent, the resource declares no multitenancy and nothing in
+    (since 0.10.0). Absent, the resource declares no multitenancy and nothing in
     the library ever mentions a tenant to it. The `tenant` ATTRIBUTE below is a
     different thing and is always there: it says which tenant a notification
     belongs to, in one table. See the Tenancy guide.
@@ -159,7 +159,7 @@ defmodule AshDispatch.Resources.Notification.Base do
     # AshDispatch.Resource provides counter broadcasting DSL
     all_extensions = [AshDispatch.Resource] ++ extra_extensions
 
-    # 0.9.4. Absent, the resource declares no multitenancy and the DSL below
+    # 0.10.0. Absent, the resource declares no multitenancy and the DSL below
     # is what 0.9.3 generated; the `tenant` COLUMN has been here since 0.9.0
     # either way, and the two are different things.
     multitenancy_block = AshDispatch.Tenancy.Base.block(Keyword.get(opts, :multitenancy))
@@ -190,6 +190,13 @@ defmodule AshDispatch.Resources.Notification.Base do
 
       require Ash.Query
       require Ash.Expr
+
+      @doc false
+      # What this library declared on this resource, as opposed to what the
+      # host declared. Read by `AshDispatch.Resources.Base` and, through it,
+      # by `sdk: :if_events` — which must not count the unread counter below
+      # as a reason to generate a TypeScript client (#50).
+      def __ash_dispatch_base_content__, do: %{counters: [:unread_notifications]}
 
       unquote(multitenancy_block)
       unquote(postgres_block)
@@ -266,7 +273,7 @@ defmodule AshDispatch.Resources.Notification.Base do
             metadata = Ash.Changeset.get_attribute(changeset, :metadata) || %{}
 
             occurred_at =
-              Ash.Changeset.get_attribute(changeset, :occurred_at) || DateTime.utc_now()
+              Ash.Changeset.get_attribute(changeset, :occurred_at) || AshDispatch.Clock.utc_now()
 
             changeset
             |> Ash.Changeset.change_attribute(:metadata, metadata)
@@ -316,13 +323,13 @@ defmodule AshDispatch.Resources.Notification.Base do
         update :mark_as_seen do
           accept []
           require_atomic? false
-          change set_attribute(:seen_at, &DateTime.utc_now/0)
+          change set_attribute(:seen_at, &AshDispatch.Clock.utc_now/0)
         end
 
         update :archive do
           accept []
           require_atomic? false
-          change set_attribute(:archived_at, &DateTime.utc_now/0)
+          change set_attribute(:archived_at, &AshDispatch.Clock.utc_now/0)
         end
 
         update :unarchive do
@@ -345,11 +352,11 @@ defmodule AshDispatch.Resources.Notification.Base do
           require_atomic? false
 
           change set_attribute(:read, true)
-          change set_attribute(:read_at, &DateTime.utc_now/0)
+          change set_attribute(:read_at, &AshDispatch.Clock.utc_now/0)
 
           change fn changeset, _context ->
             if is_nil(changeset.data.seen_at) do
-              Ash.Changeset.change_attribute(changeset, :seen_at, DateTime.utc_now())
+              Ash.Changeset.change_attribute(changeset, :seen_at, AshDispatch.Clock.utc_now())
             else
               changeset
             end
@@ -471,10 +478,17 @@ defmodule AshDispatch.Resources.Notification.Base do
           description "Optional source identifier for the notification"
         end
 
+        # The MFA form, not `&AshDispatch.Clock.utc_now/0`, and that matters:
+        # ash_postgres derives a column DEFAULT only from a function CAPTURE
+        # (it matches `&DateTime.utc_now/0` and writes
+        # `(now() AT TIME ZONE 'utc')`), and maps an `{m, f, a}` default to
+        # none at all. This was already `{DateTime, :utc_now, []}`, so the
+        # migration ash_postgres generates for this column is byte-for-byte
+        # what it was — no migration, which is what a 0.9.x patch may do.
         attribute :occurred_at, :utc_datetime_usec do
           public? true
           allow_nil? false
-          default {DateTime, :utc_now, []}
+          default {AshDispatch.Clock, :utc_now, []}
           description "When the event that triggered this notification occurred"
         end
 
@@ -527,6 +541,13 @@ defmodule AshDispatch.Resources.Notification.Base do
           description "When the user archived the notification; archived ones are not unread"
         end
 
+        # NOT on `AshDispatch.Clock`, deliberately. Ash's `timestamps` macro
+        # defaults both to the capture `&DateTime.utc_now/0`, which is the
+        # exact value ash_postgres matches on to write
+        # `DEFAULT (now() AT TIME ZONE 'utc')` into the migration. Anything
+        # else there makes the next `mix ash.codegen` in every host emit an
+        # `ALTER COLUMN ... DROP DEFAULT`, and a patch may not require a
+        # migration. BACKLOG 13 keeps it for 0.11.0.
         timestamps(public?: true)
       end
 

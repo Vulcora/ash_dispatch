@@ -6,6 +6,25 @@ defmodule AshDispatch.Transports.Discord do
 
   Sends messages to Discord channels via webhooks (async via Oban).
 
+  ## The body is sent as written
+
+  A Discord message body is **not escaped** by this library, and neither is a
+  Slack one. That is deliberate: both are markdown-ish formats where escaping
+  would turn a deliberate `*bold*` into literal asterisks, and the body is
+  normally an event's own sentence. It does mean the body is whatever went
+  into it — a record's field, a customer's own name — so an event rendering
+  untrusted text into a Discord or Slack body should expect that text to be
+  read as formatting.
+
+  Mentions are the one case where that is not merely cosmetic, so they are
+  **off by default**: every payload carries
+  `allowed_mentions: %{"parse" => []}` unless the event sets
+  `discord_allowed_mentions` itself. Discord's own default is to parse every
+  mention in the text, which means an `@everyone` in a company name pings a
+  whole server. An event that genuinely wants to ping says so:
+
+      content: [discord_allowed_mentions: %{"parse" => ["users"]}]
+
   ## Configuration
 
   Requires `webhook_url` in channel metadata or via callback:
@@ -34,6 +53,22 @@ defmodule AshDispatch.Transports.Discord do
           }
         ]
       end
+
+      # Or from the environment, read when the message is sent
+      event :order_created,
+        channels: [
+          [
+            transport: :discord,
+            audience: :team,
+            metadata: [webhook_url_env: "DISCORD_ORDERS_WEBHOOK_URL"]
+          ]
+        ]
+
+  A Discord webhook URL is a credential. With `webhook_url_env` the job args
+  carry only the variable's name and the worker reads the value when it sends,
+  so the URL is never stored in `oban_jobs.args`; no log line carries it either
+  way. An unset variable skips the receipt with a reason that names it. See
+  `AshDispatch.Transports.WebhookUrl`.
 
   ## Content
 
@@ -70,6 +105,7 @@ defmodule AshDispatch.Transports.Discord do
 
   alias AshDispatch.Channel
   alias AshDispatch.Transports.Preferences
+  alias AshDispatch.Transports.WebhookUrl
   alias AshDispatch.Workers.SendWebhook
 
   require Logger
@@ -97,50 +133,66 @@ defmodule AshDispatch.Transports.Discord do
   end
 
   defp do_deliver(receipt, context, channel) do
-    webhook_url = get_webhook_url(channel)
+    case job_args(receipt, context, channel) do
+      {:ok, job_args} ->
+        case job_args
+             |> SendWebhook.new(AshDispatch.Transport.Queue.opts(channel))
+             |> Oban.insert() do
+          {:ok, job} ->
+            # Mark receipt as scheduled, in its own tenant, and record which
+            # job it is: without the id the stranded sweep has no job to look
+            # up and decides on age alone.
+            updated_receipt =
+              receipt
+              |> AshDispatch.ReceiptStatus.mark_scheduled()
+              |> AshDispatch.ReceiptStatus.put_oban_job_id(job.id)
 
-    if webhook_url do
-      # Build Discord payload
-      payload = build_discord_payload(receipt.content, context)
+            Logger.info("Discord webhook job enqueued for receipt #{receipt.id}")
+            {:ok, updated_receipt}
 
-      # Enqueue webhook worker
-      job_args =
-        %{
+          {:error, reason} ->
+            # Failed to enqueue - mark receipt as failed
+            Logger.error("Failed to enqueue Discord webhook job: #{inspect(reason)}")
+
+            updated_receipt =
+              AshDispatch.ReceiptStatus.mark_failed(
+                receipt,
+                "Failed to enqueue: #{inspect(reason)}"
+              )
+
+            {:ok, updated_receipt}
+        end
+
+      {:skip, reason} ->
+        # Nothing to post to - skip
+        Logger.warning("Discord transport: #{reason} for receipt #{receipt.id}, skipping")
+
+        {:ok, AshDispatch.ReceiptStatus.mark_skipped(receipt, reason)}
+    end
+  end
+
+  @doc """
+  The `AshDispatch.Workers.SendWebhook` job args for a receipt, or why there
+  are none.
+
+  With `metadata.webhook_url_env` the args carry the variable's NAME under
+  `"webhook_url_env"` and no URL; the worker reads the value when it sends.
+  See `AshDispatch.Transports.WebhookUrl`. Public so the shape that lands in
+  `oban_jobs.args` can be tested without an Oban instance.
+  """
+  @spec job_args(map(), map(), Channel.t()) :: {:ok, map()} | {:skip, String.t()}
+  def job_args(receipt, context, channel) do
+    with {:ok, target} <- WebhookUrl.target(channel) do
+      args =
+        target
+        |> Map.merge(%{
           "receipt_id" => receipt.id,
-          "webhook_url" => webhook_url,
-          "payload" => payload,
+          "payload" => build_discord_payload(receipt.content, context),
           "headers" => %{"Content-Type" => "application/json"}
-        }
+        })
         |> put_tenant(AshDispatch.Tenancy.of(receipt))
 
-      case SendWebhook.new(job_args) |> Oban.insert() do
-        {:ok, _job} ->
-          # Mark receipt as scheduled, in its own tenant
-          updated_receipt = AshDispatch.ReceiptStatus.mark_scheduled(receipt)
-
-          Logger.info("Discord webhook job enqueued for receipt #{receipt.id}")
-          {:ok, updated_receipt}
-
-        {:error, reason} ->
-          # Failed to enqueue - mark receipt as failed
-          Logger.error("Failed to enqueue Discord webhook job: #{inspect(reason)}")
-
-          updated_receipt =
-            AshDispatch.ReceiptStatus.mark_failed(
-              receipt,
-              "Failed to enqueue: #{inspect(reason)}"
-            )
-
-          {:ok, updated_receipt}
-      end
-    else
-      # No webhook URL configured - skip
-      Logger.warning("Discord transport missing webhook_url for receipt #{receipt.id}, skipping")
-
-      updated_receipt =
-        AshDispatch.ReceiptStatus.mark_skipped(receipt, "No webhook_url configured")
-
-      {:ok, updated_receipt}
+      {:ok, args}
     end
   end
 
@@ -152,19 +204,44 @@ defmodule AshDispatch.Transports.Discord do
   defp put_tenant(args, tenant),
     do: Map.put(args, "tenant", AshDispatch.Tenancy.receipt_prefix(tenant))
 
-  defp get_webhook_url(%Channel{webhook_url: url}) when is_binary(url), do: url
+  @doc false
+  # Public-but-undocumented so the mention decision can be tested directly:
+  # it is the one thing in this payload that is a safety decision rather than
+  # a shape.
+  def build_payload(content, context), do: build_discord_payload(content, context)
 
-  defp get_webhook_url(%Channel{opts: opts}) when is_map(opts) do
-    opts["webhook_url"] || opts[:webhook_url]
+  # Explicit first, then suppression — per channel, then application-wide.
+  # Nothing at all when nobody asked, which is what rc.5 sent.
+  defp put_allowed_mentions(payload, content) do
+    cond do
+      mentions = get_content(content, :discord_allowed_mentions) ->
+        Map.put(payload, "allowed_mentions", mentions)
+
+      get_content(content, :discord_suppress_mentions) == true ->
+        Map.put(payload, "allowed_mentions", %{"parse" => []})
+
+      Application.get_env(:ash_dispatch, :discord_suppress_mentions, false) == true ->
+        Map.put(payload, "allowed_mentions", %{"parse" => []})
+
+      true ->
+        payload
+    end
   end
 
-  defp get_webhook_url(_), do: nil
-
   defp build_discord_payload(content, _context) when is_map(content) do
-    # Base payload with content
-    payload = %{
-      "content" => get_content(content, :notification_message)
-    }
+    # Base payload with content.
+    #
+    # `allowed_mentions` is sent only when somebody asked for it: an explicit
+    # `discord_allowed_mentions`, or the suppression that
+    # `config :ash_dispatch, discord_suppress_mentions: true` (or the same key
+    # on the channel's content) turns on. rc.5 sent no `allowed_mentions` at
+    # all, and a patch may not change what a host's channel does — a default
+    # that suppressed mentions would silence a host that deliberately pings
+    # from an event body, with no way for it to know why. The moduledoc says
+    # to switch it on; 0.11.0 is where the default moves.
+    payload =
+      %{"content" => get_content(content, :notification_message)}
+      |> put_allowed_mentions(content)
 
     # Add embed if provided
     payload =

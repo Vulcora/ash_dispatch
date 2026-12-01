@@ -1,6 +1,6 @@
 defmodule AshDispatch.TenancyTest do
   @moduledoc """
-  `AshDispatch.Tenancy` carries the whole compatibility story of 0.9.4: it is
+  `AshDispatch.Tenancy` carries the whole compatibility story of 0.10.0: it is
   the one place that decides whether a tenant is mentioned to Ash at all, and
   it answers "no" for every resource that declares no multitenancy — which is
   every resource every host had before this release.

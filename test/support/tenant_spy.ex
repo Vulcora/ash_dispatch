@@ -4,7 +4,7 @@ defmodule AshDispatch.Test.TenantSpy do
   with, to the process that asked.
 
   It exists for one assertion: **a resource that declares no multitenancy is
-  never given a tenant.** That is the whole compatibility story of 0.9.4, and
+  never given a tenant.** That is the whole compatibility story of 0.10.0, and
   `Ash.Changeset.set_tenant/2` and `tenant:` on a read are both tolerated by
   Ash on a resource that has no multitenancy — they are simply ignored — so
   nothing would fail if the library leaked one. Only a spy notices.

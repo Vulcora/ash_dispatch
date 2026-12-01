@@ -46,7 +46,7 @@ defmodule AshDispatch.Tenancy.StructTenantTest do
 
     test "and the column still holds the key it has held since 0.9.0" do
       # Deliberately unchanged: the `tenant` column is stored data, and
-      # rewriting what goes into it is a 0.10.0 change.
+      # rewriting what goes into it is a 0.11.0 change.
       assert Tenancy.key(org()) == "a"
     end
 

@@ -57,7 +57,7 @@ defmodule AshDispatch.Resources.Preference.Base do
   - `:data_layer` - defaults to `AshPostgres.DataLayer`; `Ash.DataLayer.Ets`
     works for tests (the `postgres` block is then left out)
   - `:multitenancy` - `:context` puts preference rows in one schema per tenant
-    (since 0.9.4). The `tenant` column keeps working either way — for a
+    (since 0.10.0). The `tenant` column keeps working either way — for a
     per-tenant resource it is a redundant copy of what the schema says, and the
     library writes and filters both. See the Tenancy guide
   - `:primary_key` - `:uuid_v7` (the default, unchanged) or `:uuid`. The v7
@@ -102,7 +102,7 @@ defmodule AshDispatch.Resources.Preference.Base do
 
     authorizers = if policies?, do: [Ash.Policy.Authorizer], else: []
 
-    # 0.9.4; see `AshDispatch.Tenancy.Base`. Absent, nothing is emitted.
+    # 0.10.0; see `AshDispatch.Tenancy.Base`. Absent, nothing is emitted.
     multitenancy_block = AshDispatch.Tenancy.Base.block(Keyword.get(opts, :multitenancy))
 
     # 0.9.4-rc.2; see `AshDispatch.Resources.PrimaryKey`. Absent, `:uuid_v7`,
@@ -147,6 +147,13 @@ defmodule AshDispatch.Resources.Preference.Base do
       require Ash.Query
       require Ash.Expr
 
+      @doc false
+      # This base declares no counters, events or metas of its own — see
+      # `AshDispatch.Resources.Base`. Stated rather than left to
+      # `function_exported?/3`, so that a counter added here later cannot
+      # silently start deciding `sdk: :if_events` for every host.
+      def __ash_dispatch_base_content__, do: %{counters: []}
+
       unquote(multitenancy_block)
       unquote(postgres_block)
       unquote(policies_block)
@@ -190,6 +197,13 @@ defmodule AshDispatch.Resources.Preference.Base do
           description "Whether deliveries in this scope are wanted"
         end
 
+        # NOT on `AshDispatch.Clock`, deliberately. Ash's `timestamps` macro
+        # defaults both to the capture `&DateTime.utc_now/0`, which is the
+        # exact value ash_postgres matches on to write
+        # `DEFAULT (now() AT TIME ZONE 'utc')` into the migration. Anything
+        # else there makes the next `mix ash.codegen` in every host emit an
+        # `ALTER COLUMN ... DROP DEFAULT`, and a patch may not require a
+        # migration. BACKLOG 13 keeps it for 0.11.0.
         timestamps(public?: true)
       end
 

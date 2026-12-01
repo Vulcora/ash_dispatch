@@ -2,7 +2,7 @@ defmodule AshDispatch.Tenancy.CompatibilityTest do
   @moduledoc """
   A host that does nothing sees nothing.
 
-  0.9.4 threads a tenant through eighty-six reads and writes. Ash **tolerates**
+  0.10.0 threads a tenant through eighty-six reads and writes. Ash **tolerates**
   a tenant on a resource that declares no multitenancy — `tenant:` on a read is
   ignored and `set_tenant/2` on a changeset is accepted and unused — so if the
   library leaked one into a public-schema receipt, nothing would fail, no test
@@ -135,7 +135,7 @@ defmodule AshDispatch.Tenancy.CompatibilityTest do
       Append `AshDispatch.Tenancy.opts(resource, tenant)`, or use
       `Tenancy.set/2`, `Tenancy.set_query/2`, `Tenancy.changeset_for_update/3`
       or `Tenancy.prefix/2`. `opts/2` answers `[]` for a resource without
-      multitenancy, which is what every host had before 0.9.4 — that is the
+      multitenancy, which is what every host had before 0.10.0 — that is the
       whole compatibility story, and it only holds if every call site goes
       through it.
       """

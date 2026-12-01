@@ -4,6 +4,21 @@ defmodule AshDispatch.Transports.Slack do
   @moduledoc """
   Slack webhook transport.
 
+  ## The body is sent as written
+
+  A Slack message body is **not escaped** by this library, and neither is a
+  Discord one. That is deliberate: both are markdown-ish formats where
+  escaping would turn a deliberate `*bold*` into literal asterisks, and the
+  body is normally an event's own sentence. It does mean the body is whatever
+  went into it — a record's field, a customer's own name — so an event
+  rendering untrusted text into a Slack body should expect that text to be
+  read as formatting.
+
+  Slack does not expand `@channel` from an incoming webhook's plain `text`
+  without `link_names`, which this library never sets, so there is no mention
+  default to state here. The Discord transport has one; see
+  `AshDispatch.Transports.Discord`.
+
   Sends messages to Slack channels via webhooks (async via Oban).
 
   ## Configuration
@@ -34,6 +49,22 @@ defmodule AshDispatch.Transports.Slack do
           }
         ]
       end
+
+      # Or from the environment, read when the message is sent
+      event :order_created,
+        channels: [
+          [
+            transport: :slack,
+            audience: :team,
+            metadata: [webhook_url_env: "SLACK_ORDERS_WEBHOOK_URL"]
+          ]
+        ]
+
+  A Slack webhook URL is a credential. With `webhook_url_env` the job args
+  carry only the variable's name and the worker reads the value when it sends,
+  so the URL is never stored in `oban_jobs.args`; no log line carries it either
+  way. An unset variable skips the receipt with a reason that names it. See
+  `AshDispatch.Transports.WebhookUrl`.
 
   ## Content
 
@@ -79,6 +110,7 @@ defmodule AshDispatch.Transports.Slack do
 
   alias AshDispatch.Channel
   alias AshDispatch.Transports.Preferences
+  alias AshDispatch.Transports.WebhookUrl
   alias AshDispatch.Workers.SendWebhook
 
   require Logger
@@ -108,50 +140,66 @@ defmodule AshDispatch.Transports.Slack do
   end
 
   defp do_deliver(receipt, context, channel) do
-    webhook_url = get_webhook_url(channel)
+    case job_args(receipt, context, channel) do
+      {:ok, job_args} ->
+        case job_args
+             |> SendWebhook.new(AshDispatch.Transport.Queue.opts(channel))
+             |> Oban.insert() do
+          {:ok, job} ->
+            # Mark receipt as scheduled, in its own tenant, and record which
+            # job it is: without the id the stranded sweep has no job to look
+            # up and decides on age alone.
+            updated_receipt =
+              receipt
+              |> AshDispatch.ReceiptStatus.mark_scheduled()
+              |> AshDispatch.ReceiptStatus.put_oban_job_id(job.id)
 
-    if webhook_url do
-      # Build Slack payload
-      payload = build_slack_payload(receipt.content, context)
+            Logger.info("Slack webhook job enqueued for receipt #{receipt.id}")
+            {:ok, updated_receipt}
 
-      # Enqueue webhook worker
-      job_args =
-        %{
+          {:error, reason} ->
+            # Failed to enqueue - mark receipt as failed
+            Logger.error("Failed to enqueue Slack webhook job: #{inspect(reason)}")
+
+            updated_receipt =
+              AshDispatch.ReceiptStatus.mark_failed(
+                receipt,
+                "Failed to enqueue: #{inspect(reason)}"
+              )
+
+            {:ok, updated_receipt}
+        end
+
+      {:skip, reason} ->
+        # Nothing to post to - skip
+        Logger.warning("Slack transport: #{reason} for receipt #{receipt.id}, skipping")
+
+        {:ok, AshDispatch.ReceiptStatus.mark_skipped(receipt, reason)}
+    end
+  end
+
+  @doc """
+  The `AshDispatch.Workers.SendWebhook` job args for a receipt, or why there
+  are none.
+
+  With `metadata.webhook_url_env` the args carry the variable's NAME under
+  `"webhook_url_env"` and no URL; the worker reads the value when it sends.
+  See `AshDispatch.Transports.WebhookUrl`. Public so the shape that lands in
+  `oban_jobs.args` can be tested without an Oban instance.
+  """
+  @spec job_args(map(), map(), Channel.t()) :: {:ok, map()} | {:skip, String.t()}
+  def job_args(receipt, context, channel) do
+    with {:ok, target} <- WebhookUrl.target(channel) do
+      args =
+        target
+        |> Map.merge(%{
           "receipt_id" => receipt.id,
-          "webhook_url" => webhook_url,
-          "payload" => payload,
+          "payload" => build_slack_payload(receipt.content, context),
           "headers" => %{"Content-Type" => "application/json"}
-        }
+        })
         |> put_tenant(AshDispatch.Tenancy.of(receipt))
 
-      case SendWebhook.new(job_args) |> Oban.insert() do
-        {:ok, _job} ->
-          # Mark receipt as scheduled, in its own tenant
-          updated_receipt = AshDispatch.ReceiptStatus.mark_scheduled(receipt)
-
-          Logger.info("Slack webhook job enqueued for receipt #{receipt.id}")
-          {:ok, updated_receipt}
-
-        {:error, reason} ->
-          # Failed to enqueue - mark receipt as failed
-          Logger.error("Failed to enqueue Slack webhook job: #{inspect(reason)}")
-
-          updated_receipt =
-            AshDispatch.ReceiptStatus.mark_failed(
-              receipt,
-              "Failed to enqueue: #{inspect(reason)}"
-            )
-
-          {:ok, updated_receipt}
-      end
-    else
-      # No webhook URL configured - skip
-      Logger.warning("Slack transport missing webhook_url for receipt #{receipt.id}, skipping")
-
-      updated_receipt =
-        AshDispatch.ReceiptStatus.mark_skipped(receipt, "No webhook_url configured")
-
-      {:ok, updated_receipt}
+      {:ok, args}
     end
   end
 
@@ -162,14 +210,6 @@ defmodule AshDispatch.Transports.Slack do
 
   defp put_tenant(args, tenant),
     do: Map.put(args, "tenant", AshDispatch.Tenancy.receipt_prefix(tenant))
-
-  defp get_webhook_url(%Channel{webhook_url: url}) when is_binary(url), do: url
-
-  defp get_webhook_url(%Channel{opts: opts}) when is_map(opts) do
-    opts["webhook_url"] || opts[:webhook_url]
-  end
-
-  defp get_webhook_url(_), do: nil
 
   defp build_slack_payload(content, _context) when is_map(content) do
     # Base payload with text

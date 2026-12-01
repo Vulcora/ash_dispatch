@@ -46,7 +46,7 @@ if Code.ensure_loaded?(Phoenix.LiveView) do
     - `:tenant` - where the tenant is in the assigns (atom or path), to count
       only that tenant's notifications. Default: not filtered.
 
-      Since 0.9.4 this means one of two things, and which one is the
+      Since 0.10.0 this means one of two things, and which one is the
       notification resource's business: for a resource built with
       `multitenancy: :context` it is the SCHEMA the count is read from, and for
       one in the public schema it is the `tenant` COLUMN the count filters on
