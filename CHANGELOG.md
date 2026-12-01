@@ -36,22 +36,13 @@ The changes the backlog marked "0.10.0" (BACKLOG 1, 11, 12 and 13) move to
 - Run `mix ash.codegen` and migrate: the receipt gained `scheduled_for` in
   0.9.4-rc.7. Read the 0.9.4-rc.0 to rc.10 entries below; each one says what
   it needs from a host.
-- **Declare a SAT solver if you do not already.** See "Changed" below. Ash
-  installed through its installer already has `picosat_elixir`. If your app
-  never declared one, add `{:picosat_elixir, "~> 0.2"}` or
-  `{:simple_sat, "~> 0.1"}`.
 
 ### Upgrading from 0.9.4-rc.10
 
-Change the version, and declare a SAT solver if you do not already. Nothing
-else.
+Change the version. Nothing else.
 
 ### Changed
 
-- **`picosat_elixir` is no longer a runtime dependency.** Ash leaves the
-  choice of SAT solver to the app, and nothing in this library calls the
-  solver directly. Forcing a NIF on every host took that choice away from
-  hosts that use `simple_sat`.
 - **`:slack_dm` is experimental.** It is planned to move to its own package,
   `ash_dispatch_slack`, once transports can be added from outside this
   library (planned for 0.11). Its configuration may change on the way: one
