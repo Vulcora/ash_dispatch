@@ -137,7 +137,7 @@ lib/my_app/accounts/events/password_reset/
 └── templates/
     ├── email.html.heex         # HTML email template
     ├── email.text.eex          # Plain text email template
-    └── sms.text.eex            # The SMS body (since 0.9.4)
+    └── sms.text.eex            # The SMS body (since 0.10.0)
 ```
 
 The filename names the transport, so `sms.text.eex`, `slack.text.eex`,
@@ -589,7 +589,7 @@ Event modules are discovered by scanning resources with `AshDispatch.Resource` e
 
 `:preview` takes `event_id`, `context_data`, and optionally
 `recipient_email`, `audience`, `transport`, `locale` and `variant` (the last
-two since 0.9.4). It answers one row per matching channel, each with
+two since 0.10.0). It answers one row per matching channel, each with
 `subject`, `html_body`, `text_body`, `from_address`, `recipient`,
 `notification_title`, `notification_message`, `locale` and `variant`.
 

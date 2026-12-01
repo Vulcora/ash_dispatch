@@ -455,7 +455,7 @@ Every transport below is built, and each one is one entry in
 ### Still open
 
 `BACKLOG.md` is the list, with what each item needs and why it is not done.
-The items that would change a column or move a default are marked for 0.10.0.
+The items that would change a column or move a default are marked for 0.11.0.
 
 ### Data Layer Flexibility
 

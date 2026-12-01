@@ -208,7 +208,7 @@ defmodule AshDispatch.Workers.RetryFailedDeliveries do
 
   `:sending` is swept only under `config :ash_dispatch, stranded_sending:`
   (`:close` or `:rescue`); `:ignore` is the default and the behaviour of every
-  release before 0.9.4. The reason it is a choice at all is that a `:sending`
+  release before 0.10.0. The reason it is a choice at all is that a `:sending`
   receipt may already have reached the provider, so resending it is an
   at-least-once delivery.
 

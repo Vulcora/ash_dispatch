@@ -119,7 +119,7 @@ defmodule AshDispatch.Helpers.CounterLoader do
   - `:domains` - List of Ash domains to search for resources (defaults to all configured domains)
   - `:tenant` - the tenant to count in. Needed when the counted resources, or
     the user resource, are per tenant; ignored for those that are not.
-    Since 0.9.4
+    Since 0.10.0
 
   ## Examples
 

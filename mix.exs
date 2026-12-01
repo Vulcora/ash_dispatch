@@ -1,7 +1,7 @@
 defmodule AshDispatch.MixProject do
   use Mix.Project
 
-  @version "0.9.4-rc.10"
+  @version "0.10.0-rc.0"
   @description "Event-driven notification system for Ash Framework with multiple transport types"
   @source_url "https://github.com/Vulcora/ash_dispatch"
 
@@ -42,8 +42,9 @@ defmodule AshDispatch.MixProject do
 
       # Data layer (Postgres for persistent storage)
       {:ash_postgres, "~> 2.0"},
-      # SAT solver for Ash policy validation
-      {:picosat_elixir, "~> 0.2"},
+      # SAT solver for Ash policies: the host chooses its own (picosat_elixir or
+      # simple_sat), as Ash itself leaves it to the app. Here only for our tests.
+      {:picosat_elixir, "~> 0.2", only: [:dev, :test]},
 
       # Optional transport dependencies
       {:swoosh, "~> 1.16", optional: true},

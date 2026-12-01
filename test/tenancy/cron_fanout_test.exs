@@ -2,7 +2,7 @@ defmodule AshDispatch.Tenancy.CronFanOutTest do
   @moduledoc """
   What the fan-out enqueues, and what it answers.
 
-  `docs/design/0.9.4-tenancy.md` gives three reasons for the fan-out, the third
+  `docs/design/0.10.0-tenancy.md` gives three reasons for the fan-out, the third
   being "and Oban's `unique` keeps a slow tenant from being enqueued twice".
   Neither worker declared `unique:` and `Cron.fan_out/2` passed none, so every
   crontab tick added one more pass per tenant whatever was still queued — with

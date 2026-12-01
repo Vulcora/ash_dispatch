@@ -13,7 +13,7 @@ design, and `ScrubSensitiveContent` — a raw `UPDATE` against a table name with
 no prefix — never reached a tenant schema at all, so one-time tokens and reset
 links stayed in it for good.
 
-Since 0.9.4 the tenant is carried through the whole flow, for the hosts that
+Since 0.10.0 the tenant is carried through the whole flow, for the hosts that
 ask for it.
 
 ## The two things `:tenant` can mean
@@ -59,7 +59,7 @@ The `tenant` **column** is a different thing and still holds
 `AshDispatch.Context.tenant_key/1`: a struct's `:id`. For a tenant whose
 schema is not its id those two strings differ, and a report that joins the
 column against your schema names needs your own mapping. Making the column
-hold the schema name is a 0.10.0 change — it would rewrite what is already
+hold the schema name is a 0.11.0 change — it would rewrite what is already
 stored.
 
 ## Per-tenant receipts: what to add
@@ -507,9 +507,9 @@ exactly the key it got in 0.9.3 and 0.9.4-rc.1.
 
 ## While you are deploying
 
-A 0.9.3 node that picks up a 0.9.4 fanned-out cron job ignores
+A 0.9.3 node that picks up a 0.10.0 fanned-out cron job ignores
 `args["tenant"]` and runs the public pass instead — which finds nothing and
-reports success. Harmless, and it stops the moment every node is on 0.9.4;
+reports success. Harmless, and it stops the moment every node is on 0.10.0;
 worth knowing if a rolling deploy leaves one node behind over a cron window.
 
 In the other direction a 0.9.3 job carries no `"tenant"`, reads back as `nil`,
@@ -553,7 +553,7 @@ through `AshDispatch.Tenancy`, and the 0.9.3 suite runs unchanged.
 
 ## Release candidate
 
-0.9.4's per-tenant path is new and wants a run in a real multi-tenant
+0.10.0's per-tenant path is new and wants a run in a real multi-tenant
 application before it is called final. The parts a first host should watch:
 the first `mix ash.codegen` after switching a resource over, the cron fan-out
 under a few hundred tenants, and whatever its provider does with the tenant tag

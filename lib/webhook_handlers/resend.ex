@@ -185,7 +185,7 @@ defmodule AshDispatch.WebhookHandlers.Resend do
   - `opts`:
     - `:tenant` - the tenant whose receipts this request is about. **Required
       when receipts are stored per tenant**, because a provider webhook arrives
-      with a message id and nothing else. Since 0.9.4
+      with a message id and nothing else. Since 0.10.0
 
   ## Per-tenant receipts
 

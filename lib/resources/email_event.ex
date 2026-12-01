@@ -69,7 +69,7 @@ defmodule AshDispatch.Resources.EmailEvent do
   delivering by SMS, Slack or in-app notifications cannot see those events in
   it.
 
-  `AshDispatch.Resources.EventCatalogue.Base` (0.9.4) is the same catalogue as
+  `AshDispatch.Resources.EventCatalogue.Base` (0.10.0) is the same catalogue as
   a macro: your own policies, the configured `permission_checker` by default,
   and every transport. This resource stays exactly as it is, down to the keys
   in its channel maps, so nothing reading it through RPC moves.

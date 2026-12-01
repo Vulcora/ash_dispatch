@@ -75,7 +75,7 @@ These actions are typically called by workers and internal processes:
 Ash.update(receipt, :mark_sending)
 
 # Reclaim a receipt this job's own earlier attempt left in `sending`
-# (`sending` → `sending`, since 0.9.4). Use `ReceiptStatus.claim/2`, which
+# (`sending` → `sending`, since 0.10.0). Use `ReceiptStatus.claim/2`, which
 # decides between this and `mark_sending` for you.
 Ash.update(receipt, :resume_sending)
 
@@ -356,7 +356,7 @@ AshDispatch.Reason.of(receipt)
 It reads a stored code when there is one and classifies the sentence when
 there is not — the substring matching, done once, by the library that wrote
 the sentences. So every receipt answers, including every receipt written
-before 0.9.4, with no column, no backfill and no row touched. The list is
+before 0.10.0, with no column, no backfill and no row touched. The list is
 closed on purpose: a code meaning "some other thing" is worth nothing to
 count, so a new reason gets a new code in a new release rather than being
 folded into `:other`. See `AshDispatch.Reason` for the table.
@@ -387,7 +387,7 @@ side rather than written back from a struct, so a `ScrubSensitiveContent` pass
 landing in between is not undone; those two actions become non-atomic, which
 is the cost of the option. The merge runs after the transaction has
 committed, so a receipt whose code could not be stored still has its status
-and its sentence — and `Reason.of/1` answers from the sentence. Storing it by default is 0.10.0 work, with a column
+and its sentence — and `Reason.of/1` answers from the sentence. Storing it by default is 0.11.0 work, with a column
 of its own.
 
 ## Stranded receipts
@@ -402,7 +402,7 @@ is on by default and has been since 0.9.0.
 
 **`sending`** says the provider is being called right now. A node that goes
 down between `mark_sending` and the provider leaves the receipt there, and
-until 0.9.4 nothing looked at it: the message was lost without a trace.
+until 0.10.0 nothing looked at it: the message was lost without a trace.
 
 Two different things can have gone wrong, and they have separate settings.
 
@@ -440,7 +440,7 @@ config :ash_dispatch,
 
 | Mode | What the sweep does with a stranded `sending` receipt |
 |---|---|
-| `:ignore` | Nothing. Exactly what every release before 0.9.4 did |
+| `:ignore` | Nothing. Exactly what every release before 0.10.0 did |
 | `:close` | `failed_permanent`, with a reason saying the outcome is unknown. **Nothing is sent twice, and the silent loss stops being silent** |
 | `:rescue` | `failed`, so the retry machinery takes over. At-least-once: a letter the provider already accepted may go out again |
 
@@ -523,7 +523,7 @@ has to know about both.
 
 Resend webhooks mutate receipt state (opened, bounced, delivered), so an
 unverified endpoint is receipt mutation by anyone who can guess a provider
-id. Since 0.9.4 the endpoint ships finished — two plugs, and no option that
+id. Since 0.10.0 the endpoint ships finished — two plugs, and no option that
 turns verification off:
 
 ```elixir

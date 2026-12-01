@@ -45,11 +45,11 @@ defmodule AshDispatch.Workers.Stranded do
   configuration leaves a receipt alone rather than closing one that is still
   in flight.
 
-  ## `:sending`, and why it is a setting (0.9.4)
+  ## `:sending`, and why it is a setting (0.10.0)
 
   `:sending` was the same dead end, one step further along. A node that goes
   down between `mark_sending` and the provider leaves the receipt there, and
-  until 0.9.4 nothing looked: the retry sweep queries `:failed`, this sweep
+  until 0.10.0 nothing looked: the retry sweep queries `:failed`, this sweep
   queried `:scheduled`, and no transition led out.
 
   What makes `:sending` different from `:scheduled` is that we do not know
@@ -63,7 +63,7 @@ defmodule AshDispatch.Workers.Stranded do
       config :ash_dispatch, stranded_sending: :ignore   # the default
 
     * `:ignore` — the sweep does not look at `:sending`. Byte-for-byte what
-      every release before 0.9.4 did.
+      every release before 0.10.0 did.
     * `:close` — a stranded `:sending` receipt is marked `:failed_permanent`
       with a reason saying the outcome is unknown. **Nothing is sent twice,
       and a loss nothing reported starts being reported.**
@@ -84,10 +84,10 @@ defmodule AshDispatch.Workers.Stranded do
   `failed_permanent` and the rescued job then completed green without sending.
 
   It does NOT promise that for a transport whose receipt carries no
-  `oban_job_id`. Until 0.9.4 the webhook, Slack and Discord transports never
+  `oban_job_id`. Until 0.10.0 the webhook, Slack and Discord transports never
   wrote one (email and SMS always did), so for a receipt written by an older
   release there is no job to look up and **age alone decides** — exactly as
-  the whole sweep did before this release. If your receipts predate 0.9.4 and
+  the whole sweep did before this release. If your receipts predate 0.10.0 and
   you switch `stranded_sending` on, set the grace period above your Oban
   `Lifeline` rescue interval:
 
@@ -297,7 +297,7 @@ defmodule AshDispatch.Workers.Stranded do
     Application.get_env(:ash_dispatch, :stranded_sending, @default_sending_mode)
   end
 
-  @doc "The default `:sending` mode: `:ignore`, which is what every release before 0.9.4 did."
+  @doc "The default `:sending` mode: `:ignore`, which is what every release before 0.10.0 did."
   @spec default_sending_mode() :: sending_mode()
   def default_sending_mode, do: @default_sending_mode
 

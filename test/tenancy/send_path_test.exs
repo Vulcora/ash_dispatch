@@ -165,7 +165,7 @@ defmodule AshDispatch.Tenancy.SendPathTest do
                :scheduled
     end
 
-    test "a job from before 0.9.4 carries no tenant and behaves as it did" do
+    test "a job from before 0.10.0 carries no tenant and behaves as it did" do
       # With per-tenant receipts there is no schema to read it from, so it
       # fails — the point is that it fails cleanly rather than reading `public`.
       receipt = receipt!("tenant_a", %{status: :scheduled})

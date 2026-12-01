@@ -901,7 +901,7 @@ defmodule AshDispatch.Dispatcher do
 
         # Create DeliveryReceipt
         # Use authorize?: false and skip_unknown_inputs to work within transaction context
-        # `actor_id` arrived in 0.9.0 and `tenant` in 0.9.4 (`tenant_column:
+        # `actor_id` arrived in 0.9.0 and `tenant` in 0.10.0 (`tenant_column:
         # true`): a receipt resource of its own that has neither attribute
         # still creates, without them.
         resource = Config.delivery_receipt_resource()
@@ -1377,7 +1377,7 @@ defmodule AshDispatch.Dispatcher do
   # placeholder `use AshDispatch.Event` answers when nothing was declared
   # ("You have a new notification") loses to one.
   #
-  # The alternative, a file beating a callback, was what 0.9.4 first did. It
+  # The alternative, a file beating a callback, was what 0.10.0 first did. It
   # meant a host that upgraded and changed nothing could get a different SMS,
   # which is not a thing a patch may do.
   defp put_transport_body(content, context, channel, event_config, module, recipient) do
@@ -1735,7 +1735,7 @@ defmodule AshDispatch.Dispatcher do
   # written one — and `nil` through `maybe_put/3` leaves whatever the content
   # callbacks said, so nothing moves for them.
   #
-  # TWO things keep that promise true, and both were wrong in 0.9.4's first
+  # TWO things keep that promise true, and both were wrong in 0.10.0's first
   # attempt:
   #
   #   * `fallback?: false`. The candidate list normally ends with
@@ -2487,7 +2487,7 @@ defmodule AshDispatch.Dispatcher do
   # 1. channel.layout — named on the channel
   # 2. channel.layout_from — read off the event's record
   # 3. nil — the transport's default layout, which is what every channel got
-  #    before 0.9.4
+  #    before 0.10.0
   #
   # The name becomes a path segment in
   # `priv/ash_dispatch/layouts/<layout>/<transport>.<ext>`, and `layout_from`

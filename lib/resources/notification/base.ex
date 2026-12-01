@@ -41,7 +41,7 @@ defmodule AshDispatch.Resources.Notification.Base do
     when the consumer app already owns that table for a legacy notification
     system and ash_dispatch needs to coexist (e.g., `table: "dispatch_notifications"`).
   - `:multitenancy` - `:context` puts notifications in one schema per tenant
-    (since 0.9.4). Absent, the resource declares no multitenancy and nothing in
+    (since 0.10.0). Absent, the resource declares no multitenancy and nothing in
     the library ever mentions a tenant to it. The `tenant` ATTRIBUTE below is a
     different thing and is always there: it says which tenant a notification
     belongs to, in one table. See the Tenancy guide.
@@ -159,7 +159,7 @@ defmodule AshDispatch.Resources.Notification.Base do
     # AshDispatch.Resource provides counter broadcasting DSL
     all_extensions = [AshDispatch.Resource] ++ extra_extensions
 
-    # 0.9.4. Absent, the resource declares no multitenancy and the DSL below
+    # 0.10.0. Absent, the resource declares no multitenancy and the DSL below
     # is what 0.9.3 generated; the `tenant` COLUMN has been here since 0.9.0
     # either way, and the two are different things.
     multitenancy_block = AshDispatch.Tenancy.Base.block(Keyword.get(opts, :multitenancy))
@@ -547,7 +547,7 @@ defmodule AshDispatch.Resources.Notification.Base do
         # `DEFAULT (now() AT TIME ZONE 'utc')` into the migration. Anything
         # else there makes the next `mix ash.codegen` in every host emit an
         # `ALTER COLUMN ... DROP DEFAULT`, and a patch may not require a
-        # migration. BACKLOG 13 keeps it for 0.10.0.
+        # migration. BACKLOG 13 keeps it for 0.11.0.
         timestamps(public?: true)
       end
 

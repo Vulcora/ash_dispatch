@@ -34,7 +34,7 @@ failure the receipt is put back to `:failed` instead of stranding on
 - The retry worker's queue is `config :ash_dispatch, retry_queue:`. The
   default stays `:default` in 0.9.x — moving it to `:emails` would stop the
   retries of a host whose Oban has no `:emails` entry for it, without notice,
-  so that waits for 0.10.0.
+  so that waits for 0.11.0.
 
 ## 2. ManualTrigger `:trigger` accepts arguments it ignores — RESOLVED in 0.8.6
 
@@ -62,13 +62,13 @@ Swedishspytours works around it by dispatching directly with an overridden
 recipient in its own controller — that pattern could become a library
 helper (`Dispatcher.dispatch_to/4`?).
 
-## 3. Sensitive content retention — RESOLVED in 0.5.4, the rest in 0.9.4
+## 3. Sensitive content retention — RESOLVED in 0.5.4, the rest in 0.10.0
 
 Shipped as `AshDispatch.Workers.ScrubSensitiveContent` + per-event
 `metadata: [sensitive_content: true]` + `config :ash_dispatch,
 :scrub_after_hours` in 0.5.4. The half this entry kept open — "no
 retention/pruning at all for receipts or notifications" — is
-`AshDispatch.Workers.Prune` (0.9.4): `body_retention_hours`,
+`AshDispatch.Workers.Prune` (0.10.0): `body_retention_hours`,
 `receipt_retention_hours` and `notification_retention_hours`, all three unset
 by default, so the worker is inert until a host asks. Three consumers had
 written their own.
@@ -88,11 +88,11 @@ the other consumers store reset-link bodies indefinitely today.
 Fix: per-event `metadata: [sensitive_content: true]` + a library-provided
 scrub/retention worker, so app-level workarounds can be retired.
 
-## 4. Ship a Resend webhook signature verifier — RESOLVED in 0.5.4, finished in 0.9.4
+## 4. Ship a Resend webhook signature verifier — RESOLVED in 0.5.4, finished in 0.10.0
 
 Shipped as `AshDispatch.WebhookHandlers.Resend.verify/4` in 0.5.4 (Svix HMAC,
 constant-time compare, multi-signature, replay window). The plug this entry
-kept open is `AshDispatch.Plugs.ResendWebhook` (0.9.4), with
+kept open is `AshDispatch.Plugs.ResendWebhook` (0.10.0), with
 `AshDispatch.Plugs.RawBodyReader` for `Plug.Parsers`: it verifies, takes the
 tenant from a path param or the provider tag, calls `process_webhook/2`, and
 answers 200 or 400 with no reason in the body. There is no option that turns
@@ -209,7 +209,7 @@ Later, if asked for:
   always has; switching it would change what such an event module reads as
   its subject.
 - ~~The receipt carries `actor_id` but no `tenant`; per-tenant receipt reports
-  read it through the source record for now.~~ **Resolved in 0.9.4:**
+  read it through the source record for now.~~ **Resolved in 0.10.0:**
   `tenant_column: true` on `DeliveryReceipt.Base` adds the column, and
   `multitenancy: :context` puts the receipts in the tenant's own schema
   instead. See the Tenancy guide.
@@ -217,7 +217,7 @@ Later, if asked for:
   `UserPreference.Resource.put/3` updates an existing row itself, so it also
   works on data layers without it.
 
-## 11. The `tenant` column and the schema disagree for a struct tenant — 0.10.0
+## 11. The `tenant` column and the schema disagree for a struct tenant — 0.11.0
 
 Found by the independent review of 0.9.4-rc.0.
 
@@ -232,7 +232,7 @@ purpose: everything that becomes a schema name goes through
 That leaves the column holding something that is not the tenant's schema name,
 so a report that joins `tenant` against the schema list needs the host's own
 mapping. Making the column hold `Ash.ToTenant`'s answer is the obvious fix and
-it is a **0.10.0** change: the column has meant `tenant_key/1` since 0.9.0, so
+it is a **0.11.0** change: the column has meant `tenant_key/1` since 0.9.0, so
 changing it rewrites what is already stored and needs a migration and a
 backfill. Both are outside what a 0.9.x patch may do.
 
@@ -247,7 +247,7 @@ Two smaller pieces travel with it:
   because there is nothing else to ask. Ash itself refuses such a tenant on a
   per-tenant resource, so this only keeps 0.9.x behaviour for the column.
 
-## 12. `applicable_for_user?/1` cannot be given a tenant — 0.10.0
+## 12. `applicable_for_user?/1` cannot be given a tenant — 0.11.0
 
 Found by the independent review of 0.9.4-rc.0.
 
@@ -266,14 +266,14 @@ normal event dispatch." The dispatch path (`should_send_filter`, through
 Why not in 0.9.x: the fix is a tenant on the callback, and a host may have
 overridden `applicable_for_user?/1`. Generating an `applicable_for_user?/2`
 beside it and preferring that would silently stop calling such a host's
-override — a patch must not do that. 0.10.0 can change the callback to take a
+override — a patch must not do that. 0.11.0 can change the callback to take a
 context, with a deprecation path for `/1`.
 
-## 13. The library's timestamp columns are not the host's — 0.10.0
+## 13. The library's timestamp columns are not the host's — 0.11.0
 
 Reported by the first per-tenant host (#50, point 3). Documented for
 0.9.4-rc.2; the migration-free half built in 0.9.4-rc.4, when that host asked
-for it. What is left needs a migration, and therefore 0.10.0.
+for it. What is left needs a migration, and therefore 0.11.0.
 
 What is true today:
 
@@ -309,7 +309,7 @@ Two time sources stayed off it on purpose, and both are in
 signature — a frozen clock would break that), and the "Generated at" banners
 in the code generators (build-time text, nothing stores or compares it).
 
-### The halves that need 0.10.0
+### The halves that need 0.11.0
 
 - **`inserted_at`/`updated_at` from the same clock.** Replacing
   `timestamps(public?: true)` with explicit `create_timestamp`/
@@ -319,7 +319,7 @@ in the code generators (build-time text, nothing stores or compares it).
   `mix ash.codegen` in every host produces an `ALTER COLUMN … DROP DEFAULT`.
   It can probably be held still by pinning `migration_defaults` in the
   `postgres` block, which is worth proving against ash_postgres's snapshot
-  comparison before anyone relies on it — and proving it is 0.10.0 work.
+  comparison before anyone relies on it — and proving it is 0.11.0 work.
 - **`timestamptz` columns**, as an option on the bases. `AshPostgres.Timestamptz`
   is a different storage type, so switching is an `ALTER COLUMN … TYPE` on
   tables that may be large, per tenant for a per-tenant host. A patch may not

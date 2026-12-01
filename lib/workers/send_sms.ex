@@ -141,7 +141,7 @@ defmodule AshDispatch.Workers.SendSMS do
   end
 
   defp send_with(backend, receipt, attempt) do
-    # `resume:` explicitly, and FALSE by default for SMS: before 0.9.4 this
+    # `resume:` explicitly, and FALSE by default for SMS: before 0.10.0 this
     # worker logged "likely duplicate job" and answered `:ok` without sending,
     # so resuming by default would mean a host that upgrades and changes
     # nothing can get a second text message. `config :ash_dispatch,

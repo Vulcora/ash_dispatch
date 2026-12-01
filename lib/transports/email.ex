@@ -161,13 +161,13 @@ defmodule AshDispatch.Transports.Email do
   # must therefore never put a live secret in `attachments/2` or
   # `default_email_attachments`: keep the secret in the body.
   #
-  # Since 0.9.4 `config :ash_dispatch, job_args: :minimal` asks for that shape
+  # Since 0.10.0 `config :ash_dispatch, job_args: :minimal` asks for that shape
   # for EVERY event, and it is the default when receipts are stored per tenant:
   # `oban_jobs` is one table in the public schema, so the args would otherwise
   # be the one place a tenant's rendered message leaves its schema.
   #
   # The tenant itself travels in the args — it has to, or the worker cannot find
-  # the receipt. A job enqueued before 0.9.4 carries no `"tenant"` key, reads
+  # the receipt. A job enqueued before 0.10.0 carries no `"tenant"` key, reads
   # back as `nil`, and behaves exactly as it did, which is what makes this safe
   # to deploy while jobs are in flight.
   def job_args(receipt, context, channel) do

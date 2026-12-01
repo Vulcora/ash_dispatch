@@ -39,7 +39,7 @@ defmodule AshDispatch.Clock do
     is the exact value ash_postgres matches on to write
     `DEFAULT (now() AT TIME ZONE 'utc')` into the migration. Replacing it
     changes what the next `mix ash.codegen` emits for every host, so it is
-    0.10.0 work. BACKLOG 13 keeps it, with the reason.
+    0.11.0 work. BACKLOG 13 keeps it, with the reason.
   - **The Resend webhook's timestamp tolerance**
     (`AshDispatch.WebhookHandlers.Resend`, `check_freshness/2`). That compares
     our wall clock against the *sender's*, to reject a replayed signature. A

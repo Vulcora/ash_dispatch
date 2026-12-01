@@ -109,7 +109,7 @@ defmodule AshDispatch.Preview do
     `sample_data/1` with the seed, falling back on `sample_data/0`. Without
     either, the first record of the event's resource is read instead. The
     callback may answer `%{data: ..., variables: ...}` to supply template
-    variables too (since 0.9.4) — a `variables:` option here still wins
+    variables too (since 0.10.0) — a `variables:` option here still wins
   - `{:record, id}` — the record with that id, from the event's resource. For
     an event triggered by a resource action this runs that action's path in
     full: the event's `load` and `prepare_data/2` (with a bare
@@ -134,7 +134,7 @@ defmodule AshDispatch.Preview do
     a manual event it becomes `context.actor`, as `Dispatcher.dispatch/4`'s
     `:actor` does
   - `:tenant` - the tenant the event sees (`context.tenant`), and the schema a
-    `{:record, id}` is read from when the resource is per tenant (since 0.9.4)
+    `{:record, id}` is read from when the resource is per tenant (since 0.10.0)
   - `:authorize?` - read the record (`{:record, id}`, or the fallback for
     `:sample`) with authorization, as `:actor`. Defaults to `false`, as for the
     ManualTrigger resource, which is guarded by its own policies
@@ -258,7 +258,7 @@ defmodule AshDispatch.Preview do
         metadata: metadata,
         # What the event says it IS, in words, for a page where somebody picks
         # a letter to send (`AshDispatch.Event.Catalogue`). `nil` for an event
-        # that does not describe itself, which is every event before 0.9.4.
+        # that does not describe itself, which is every event before 0.10.0.
         catalogue: EventResolver.catalogue(module),
         channel: channel
       }
@@ -759,7 +759,7 @@ defmodule AshDispatch.Preview do
 
   # Seeds the process's `:rand` for `fun`, and puts the previous state back —
   # a preview must not leave a caller's random numbers predictable. The code
-  # lives in `AshDispatch.Sample` since 0.9.4, so an event's own sample data
+  # lives in `AshDispatch.Sample` since 0.10.0, so an event's own sample data
   # can use the same seeding instead of writing it again.
   defp with_seed(seed, fun), do: AshDispatch.Sample.with_seed(seed, fun)
 end

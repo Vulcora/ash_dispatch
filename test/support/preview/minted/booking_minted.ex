@@ -2,7 +2,7 @@ defmodule AshDispatch.Test.Preview.BookingMinted do
   @moduledoc false
   # An event whose letter prints a variable only `generate_send_variables/2`
   # can mint — a reset link. A preview never runs that callback, so before
-  # 0.9.4 the only way to show a plausible link was to smuggle it into `data`.
+  # 0.10.0 the only way to show a plausible link was to smuggle it into `data`.
   # This event answers the `%{data: ..., variables: ...}` form instead.
   use AshDispatch.Event
 

@@ -77,7 +77,7 @@ defmodule AshDispatch.Tenancy.Job do
   Puts the tenant a receipt was read in into job args, under `"tenant"`.
 
   Nothing is added for a receipt that carries none, so a retry of a job from
-  before 0.9.4 — or any job of a host without tenants — has the args it always
+  before 0.10.0 — or any job of a host without tenants — has the args it always
   had.
   """
   @spec put_tenant(map(), struct()) :: map()

@@ -30,7 +30,7 @@ defmodule AshDispatch.Tenancy.Cron do
   require Logger
 
   @typedoc """
-  - `{:run, nil}` — one pass over one table, as before 0.9.4.
+  - `{:run, nil}` — one pass over one table, as before 0.10.0.
   - `{:run, tenant}` — one pass in this tenant; a job the fan-out enqueued.
   - `{:fan_out, tenants}` — enqueue one job per tenant and do nothing else.
   - `:no_tenants` — receipts are per tenant and the host has not said which

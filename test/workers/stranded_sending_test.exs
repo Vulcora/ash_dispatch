@@ -148,7 +148,7 @@ defmodule AshDispatch.Workers.StrandedSendingTest do
     end
 
     test "a receipt resource without :resume_sending still resumes" do
-      # Every host's receipt resource built before 0.9.4. The receipt is
+      # Every host's receipt resource built before 0.10.0. The receipt is
       # already `:sending`, so the attempt owns it and delivers from it — which
       # is exactly what 0.9.2 did for email.
       refute Ash.Resource.Info.action(TransportReceipt, :resume_sending)

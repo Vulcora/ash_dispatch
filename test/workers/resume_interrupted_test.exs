@@ -1,7 +1,7 @@
 defmodule AshDispatch.Workers.ResumeInterruptedTest do
   @moduledoc """
   Which workers reclaim a receipt their own earlier attempt left in `:sending`
-  — and, more to the point, which ones did NOT before 0.9.4.
+  — and, more to the point, which ones did NOT before 0.10.0.
 
   `SendEmail` has resumed since 0.9.2. `SendSMS` logged "likely duplicate job"
   and answered `:ok` without sending. `SendWebhook` raised a MatchError and
@@ -71,7 +71,7 @@ defmodule AshDispatch.Workers.ResumeInterruptedTest do
       assert Config.resume_interrupted?(:email) == true
     end
 
-    test "SMS does not, because before 0.9.4 it sent nothing" do
+    test "SMS does not, because before 0.10.0 it sent nothing" do
       assert Config.resume_interrupted?(:sms) == false
     end
 
@@ -141,7 +141,7 @@ defmodule AshDispatch.Workers.ResumeInterruptedTest do
       })
     end
 
-    test "fails the job, as it did before 0.9.4" do
+    test "fails the job, as it did before 0.10.0" do
       receipt = webhook_receipt!(:sending)
 
       assert {:error, :receipt_not_claimable} = perform_webhook(receipt, 1)

@@ -52,7 +52,7 @@ defmodule AshDispatch.Counters do
   responsible for building the same thing; `recipients/2` is there so that it
   does not have to.
 
-  Since 0.9.4.
+  Since 0.10.0.
   """
 
   alias AshDispatch.Helpers.ResourceIntrospection

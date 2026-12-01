@@ -128,7 +128,7 @@ mix ash.migrate
 ```elixir
 def deps do
   [
-    {:ash_dispatch, "~> 0.9.1"}
+    {:ash_dispatch, "~> 0.10.0-rc.0"}
   ]
 end
 ```
@@ -213,7 +213,7 @@ Asked for every event, mandatory ones included; asked when the recipients are re
 
 ### One schema per tenant
 
-A host with Ash `multitenancy strategy :context` can put the library's own rows in the tenant's schema (new in 0.9.4; see the [Tenancy](lib/documentation/topics/tenancy.md) guide):
+A host with Ash `multitenancy strategy :context` can put the library's own rows in the tenant's schema (new in 0.10.0; see the [Tenancy](lib/documentation/topics/tenancy.md) guide):
 
 ```elixir
 use AshDispatch.Resources.DeliveryReceipt.Base,

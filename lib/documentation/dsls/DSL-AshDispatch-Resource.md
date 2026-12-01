@@ -335,9 +335,9 @@ Channels define how and where the event is delivered.
 | `locale` | `string` | ❌ | Static locale override (e.g., `"sv"` - always use Swedish) |
 | `locale_from` | `atom` | ❌ | Field on record to extract locale from (e.g., `:visitor_locale`) |
 | `locales` | `[string]` | ❌ | Locales for template generation (defaults to resource/event locales) |
-| `layout` | `atom \| string` | ❌ | Which layout wraps the body: `priv/ash_dispatch/layouts/<layout>/<transport>.<ext>`, falling back on the default (since 0.9.4) |
-| `layout_from` | `atom` | ❌ | Field on record to read the layout name from, for one frame per brand (since 0.9.4) |
-| `queue` | `atom` | ❌ | Which Oban queue this channel's send job runs in, instead of the transport's (since 0.9.4). The queue must exist in your Oban config |
+| `layout` | `atom \| string` | ❌ | Which layout wraps the body: `priv/ash_dispatch/layouts/<layout>/<transport>.<ext>`, falling back on the default (since 0.10.0) |
+| `layout_from` | `atom` | ❌ | Field on record to read the layout name from, for one frame per brand (since 0.10.0) |
+| `queue` | `atom` | ❌ | Which Oban queue this channel's send job runs in, instead of the transport's (since 0.10.0). The queue must exist in your Oban config |
 | `webhook_url` | `string` | ❌ | Webhook URL (required for `:webhook` transport) |
 | `deduplicate_group` | `atom` | ❌ | Group channels for deduplication (see below) |
 | `idempotency_source` | `atom` | ❌ | For `:in_app`: the key in `data` naming the record that identifies the OCCURRENCE. **Set it whenever `data` carries more than one record with an `:id`** — see below |
@@ -480,7 +480,7 @@ channels: [
 ### Channel Locale Examples
 
 Channel-level `locale`, `locale_from` and `locales` are carried through to the
-send from 0.9.4. Before that release the three fields were accepted and
+send from 0.10.0. Before that release the three fields were accepted and
 silently dropped on the way to the dispatcher, so the letter went out in the
 event's locale whatever the channel said.
 

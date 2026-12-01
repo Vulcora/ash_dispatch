@@ -33,7 +33,7 @@ defmodule AshDispatch.TemplateResolver do
 
   A subdirectory holds a second frame:
   `priv/ash_dispatch/layouts/urgent/email.html.heex`. Which one a letter gets
-  is the channel's to say (since 0.9.4):
+  is the channel's to say (since 0.10.0):
 
       channels: [
         # The default layout, as before
@@ -53,14 +53,14 @@ defmodule AshDispatch.TemplateResolver do
   refused name is logged and the default layout is used.
 
   A channel that names no layout gets the default one, which is what every
-  channel got before 0.9.4.
+  channel got before 0.10.0.
 
   > #### Compiled templates have no layout {: .info}
   >
   > The legacy `__compiled_templates__/0` path (a module that compiled its
   > templates into itself) has never wrapped anything in a layout: it is
   > called without the OTP app, and `priv/ash_dispatch/layouts/` is found
-  > through that. `layout:` is therefore ignored there — before 0.9.4 as much
+  > through that. `layout:` is therefore ignored there — before 0.10.0 as much
   > as after, since the default layout was not applied either. Everything else
   > — files, and the `priv/` manifest a release uses — wraps as described.
 
@@ -88,7 +88,7 @@ defmodule AshDispatch.TemplateResolver do
 
   The candidates are built from the transport, so `sms.text.eex`,
   `slack.text.eex`, `in_app.text.eex` and `webhook.text.eex` have always been
-  findable here. Until 0.9.4 the dispatcher only ever asked for
+  findable here. Until 0.10.0 the dispatcher only ever asked for
   `transport: :email`, so a host that wrote one had a file that rendered
   nothing — and no way to tell.
 
@@ -171,7 +171,7 @@ defmodule AshDispatch.TemplateResolver do
   * `:locale` - Optional. Locale for i18n template selection (e.g., "en", "sv")
   * `:layout` - Optional. Layout subdirectory under
     `priv/ash_dispatch/layouts/`, falling back on the default layout for the
-    transport. Since 0.9.4 the dispatcher passes the channel's `layout` /
+    transport. Since 0.10.0 the dispatcher passes the channel's `layout` /
     `layout_from` here
   * `:assigns` - Required. Map of variables available in template as @variable
 

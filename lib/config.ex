@@ -803,7 +803,7 @@ defmodule AshDispatch.Config do
   Whether a send worker may RECLAIM a receipt its own earlier attempt left in
   `:sending`, and send it.
 
-  Per transport, because what each worker did before 0.9.4 differs and a patch
+  Per transport, because what each worker did before 0.10.0 differs and a patch
   may not change any of them:
 
     * `:email` — **true**. `AshDispatch.Workers.SendEmail` has resumed an
@@ -845,7 +845,7 @@ defmodule AshDispatch.Config do
   The Oban queue a transport's send jobs run in.
 
   `:emails`, `:sms` and `:webhooks` are the defaults, and they are what the
-  three workers were hard-bound to before 0.9.4. An installation that sends
+  three workers were hard-bound to before 0.10.0. An installation that sends
   two thousand letters in a campaign starved every booking confirmation behind
   them for minutes, with no way to separate the two short of a second send
   path of its own — one host wrote three hundred lines for exactly that.

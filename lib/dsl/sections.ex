@@ -221,7 +221,7 @@ defmodule AshDispatch.Dsl.Sections do
           Which layout wraps this channel's rendered body:
           `priv/ash_dispatch/layouts/<layout>/<transport>.<ext>`, falling back
           on the default layout for the transport. Unset, the default layout
-          is used — exactly what every channel did before 0.9.4.
+          is used — exactly what every channel did before 0.10.0.
           """
         ],
         layout_from: [

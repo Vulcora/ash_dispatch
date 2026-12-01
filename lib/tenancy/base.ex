@@ -48,7 +48,7 @@ defmodule AshDispatch.Tenancy.Base do
 
     Expected `:context` or `{:context, global?: true}`. Leave the option out for
     a resource whose rows live in one schema for every tenant, which is the
-    default and what every release before 0.9.4 did.
+    default and what every release before 0.10.0 did.
     """
   end
 

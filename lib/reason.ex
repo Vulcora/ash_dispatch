@@ -17,7 +17,7 @@ defmodule AshDispatch.Reason do
   It reads a stored code when there is one and classifies the sentence when
   there is not — which is the substring matching, done once, here, by the
   library that wrote the sentences. So every receipt answers, including every
-  receipt written before 0.9.4, with no column, no backfill and no row
+  receipt written before 0.10.0, with no column, no backfill and no row
   touched.
 
   ## Storing it, which is opt-in
@@ -47,7 +47,7 @@ defmodule AshDispatch.Reason do
       GROUP BY 1 ORDER BY 2 DESC;
 
   Rows written before the option was switched on answer `NULL` there; `of/1`
-  still classifies them. Storing by default is 0.10.0 work, with the
+  still classifies them. Storing by default is 0.11.0 work, with the
   migration-free reading above until then.
 
   ## The codes
@@ -198,7 +198,7 @@ defmodule AshDispatch.Reason do
   The code on a receipt: the one stored in `content`, else classified from the
   sentence, else `nil` when nothing held this letter back.
 
-  The fallback is what makes a receipt written before 0.9.4 answerable, so a
+  The fallback is what makes a receipt written before 0.10.0 answerable, so a
   host can count without a backfill and without matching sentences itself.
   """
   @spec of(map()) :: code() | nil

@@ -238,7 +238,7 @@ defmodule AshDispatch.Transports.Discord do
     # all, and a patch may not change what a host's channel does — a default
     # that suppressed mentions would silence a host that deliberately pings
     # from an event body, with no way for it to know why. The moduledoc says
-    # to switch it on; 0.10.0 is where the default moves.
+    # to switch it on; 0.11.0 is where the default moves.
     payload =
       %{"content" => get_content(content, :notification_message)}
       |> put_allowed_mentions(content)

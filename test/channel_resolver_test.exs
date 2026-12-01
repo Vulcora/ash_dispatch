@@ -62,7 +62,7 @@ defmodule AshDispatch.ChannelResolverTest do
       assert result.time == {:in, 30}
     end
 
-    # Until 0.9.4 every clause dropped these three, so a channel that declared
+    # Until 0.10.0 every clause dropped these three, so a channel that declared
     # `locale: "sv"` was rendered in the event's locale and nothing said so.
     # One test per input form, because the bug was one clause at a time.
     test "carries locale, locale_from and locales from a DSL entry" do

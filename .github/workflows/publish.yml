@@ -11,8 +11,11 @@ on:
 
 jobs:
   publish:
+    # A manual run publishes only from main, so that what is on Hex is always
+    # something that was merged. 0.9.4-rc.5 to rc.10 went out from a release
+    # branch while main stayed at rc.2.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest

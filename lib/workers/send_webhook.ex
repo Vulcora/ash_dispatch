@@ -166,7 +166,7 @@ defmodule AshDispatch.Workers.SendWebhook do
     # attempt had left in `:sending` crashed on every attempt until the job
     # gave up, never sending. `claim/2` answers all three cases; see
     # `AshDispatch.ReceiptStatus.claim/2`.
-    # FALSE by default: before 0.9.4 this worker raised a MatchError on a
+    # FALSE by default: before 0.10.0 this worker raised a MatchError on a
     # receipt it could not claim and never POSTed, so resuming by default
     # would mean a host that upgrades and changes nothing can get a second
     # Slack or Discord post. This worker also declares no `unique:`, unlike
@@ -225,7 +225,7 @@ defmodule AshDispatch.Workers.SendWebhook do
     else
       Logger.error(
         "Receipt #{receipt.id} could not be claimed (status #{receipt.status}); failing the " <>
-          "job, as before 0.9.4. `webhook_resume_interrupted: true` or a `stranded_sending` " <>
+          "job, as before 0.10.0. `webhook_resume_interrupted: true` or a `stranded_sending` " <>
           "other than :ignore makes this a success instead."
       )
 

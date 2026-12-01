@@ -43,7 +43,7 @@ defmodule AshDispatch.Helpers.NotificationLoader do
   - `:limit` - Number of notifications to load (default: 50)
   - `:serializer` - Custom serialization function (default: built-in serializer)
   - `:tenant` - the tenant to read in. Required when the notification resource
-    is per tenant (`multitenancy: :context`), ignored otherwise. Since 0.9.4
+    is per tenant (`multitenancy: :context`), ignored otherwise. Since 0.10.0
 
   ## Examples
 

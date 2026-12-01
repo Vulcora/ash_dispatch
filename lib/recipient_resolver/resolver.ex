@@ -385,7 +385,7 @@ defmodule AshDispatch.RecipientResolver.Resolver do
 
   The context's tenant is used when the user resource is per tenant: an
   audience resolved from the wrong schema is either empty or somebody else's
-  people. Since 0.9.4.
+  people. Since 0.10.0.
   """
   def resolve_by_query(filter, user_resource, context \\ nil) when is_list(filter) do
     # Dispatch is a side-channel — recipient resolution must NEVER raise

@@ -360,8 +360,8 @@ defmodule AshDispatch.Resources.ManualTrigger.Helpers do
   ## Options
 
   - `:tenant` - the tenant the event sees, and the schema a record is read from
-  - `:locale` - render in this locale (since 0.9.4)
-  - `:variant` - only render channels with this template variant (since 0.9.4)
+  - `:locale` - render in this locale (since 0.10.0)
+  - `:variant` - only render channels with this template variant (since 0.10.0)
   """
   def preview_trigger(event_id, context_data, channel_filter, recipient_email, actor, opts \\ []) do
     tenant = Keyword.get(opts, :tenant)

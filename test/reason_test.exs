@@ -125,7 +125,7 @@ defmodule AshDispatch.ReasonTest do
       end
     end
 
-    test "falls back on the sentence — which is how a pre-0.9.4 receipt answers" do
+    test "falls back on the sentence — which is how a pre-0.10.0 receipt answers" do
       assert Reason.of(%{content: %{}, error_message: "delivery_dry_run"}) == :delivery_dry_run
       assert Reason.of(%{error_message: "delivery_dry_run"}) == :delivery_dry_run
     end

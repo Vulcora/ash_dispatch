@@ -9,6 +9,15 @@ defmodule AshDispatch.Transports.SlackDM do
   one PERSON: each recipient gets the message in their own DM with the app's
   bot.
 
+  ## Experimental
+
+  `:slack_dm` is experimental in 0.10. It is planned to move to its own
+  package, `ash_dispatch_slack`, once transports can be added from outside
+  this library (planned for 0.11), and its configuration may change on the
+  way: one bot token per deployment, named by an environment variable, cannot
+  serve a host whose tenants each install the app in their own Slack
+  workspace. Pin an exact version if you use it.
+
   ## Configuration
 
   The channel names the environment variable that holds the bot token, never
@@ -105,7 +114,9 @@ defmodule AshDispatch.Transports.SlackDM do
     * **at enqueue**: the job is unique on that key across every state,
       `:completed` included, with no time limit, so a second enqueue for the
       same receipt returns the job that already exists instead of a second
-      one;
+      one. This holds only while the job's row exists: `Oban.Plugins.Pruner`
+      deletes completed jobs (after 60 seconds by default), and after that the
+      worker's check below is what stops a second post;
     * **in the worker**: a receipt that is already `:sent`, `:skipped` or
       `:failed_permanent` completes without a call to Slack, and a receipt left
       in `:sending` by an attempt that stopped half-way is never resumed — the

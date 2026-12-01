@@ -99,7 +99,7 @@ defmodule AshDispatch.Resources.EventCatalogue do
       domain: EventResolver.domain(module),
       # `catalogue/0`, flattened onto the row so a page can read one map.
       # `nil` throughout for an event that does not describe itself, which is
-      # every event before 0.9.4 (`AshDispatch.Event.Catalogue`).
+      # every event before 0.10.0 (`AshDispatch.Event.Catalogue`).
       name: catalogue.name,
       description: catalogue.description,
       trigger: catalogue.trigger,
@@ -153,7 +153,7 @@ defmodule AshDispatch.Resources.EventCatalogue do
   end
 
   # One render per channel, in that channel's OWN transport — which is the
-  # whole of what 0.9.4 changed here. `EmailEvent` asked for `:email` and
+  # whole of what 0.10.0 changed here. `EmailEvent` asked for `:email` and
   # listed nothing else, so an event delivered only by SMS or Slack was
   # invisible in every catalogue built on it.
   defp preview(channel, event_id, module, context, variant, opts) do

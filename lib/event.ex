@@ -389,7 +389,7 @@ defmodule AshDispatch.Event do
         %{customer: %{name: Enum.at(names, rem(seed, length(names)))}}
       end
 
-  ## Sample variables (since 0.9.4)
+  ## Sample variables (since 0.10.0)
 
   A preview never runs `generate_send_variables/2` — that is where events mint
   reset tokens and invitation links, and a preview must create none — so a
@@ -419,7 +419,7 @@ defmodule AshDispatch.Event do
   send.
 
   Optional, and deliberately NOT defaulted by `use AshDispatch.Event`: an
-  event that does not write one is listed exactly as it was before 0.9.4,
+  event that does not write one is listed exactly as it was before 0.10.0,
   with `nil` where this would be. Surfaced by `AshDispatch.Preview.events/0`
   and by `AshDispatch.Resources.EventCatalogue`.
 

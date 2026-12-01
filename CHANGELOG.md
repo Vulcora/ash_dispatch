@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0-rc.0] - 2026-12-01
+
+### 0.9.4 becomes 0.10.0
+
+This release candidate has the same code as 0.9.4-rc.10. Only the version
+number changes, plus the three changes listed below. Between them, rc.0 to
+rc.10 brought:
+
+- the tenant carried through the whole flow;
+- a new column on the receipt (`scheduled_for`, rc.7);
+- new public modules: `AshDispatch.Counters`, `AshDispatch.Sample`, the
+  pruning worker and the Resend webhook plug;
+- a new transport, `:slack_dm`.
+
+That is a minor release, not a patch. A host on `~> 0.9.1` that took it as
+0.9.4 through `mix deps.update` would have its receipt reads fail on the
+missing column until it migrated. So there is no 0.9.4. 0.9.3 is the last
+0.9 release, and the 0.9.4-rc series continues here.
+
+The changes the backlog marked "0.10.0" (BACKLOG 1, 11, 12 and 13) move to
+0.11.0.
+
+### Upgrading from 0.9.3
+
+- Change the requirement to `{:ash_dispatch, "~> 0.10.0-rc.0"}`. It also
+  matches 0.10.0 once that is released.
+- Run `mix ash.codegen` and migrate: the receipt gained `scheduled_for` in
+  0.9.4-rc.7. Read the 0.9.4-rc.0 to rc.10 entries below; each one says what
+  it needs from a host.
+- **Declare a SAT solver if you do not already.** See "Changed" below. Ash
+  installed through its installer already has `picosat_elixir`. If your app
+  never declared one, add `{:picosat_elixir, "~> 0.2"}` or
+  `{:simple_sat, "~> 0.1"}`.
+
+### Upgrading from 0.9.4-rc.10
+
+Change the version, and declare a SAT solver if you do not already. Nothing
+else.
+
+### Changed
+
+- **`picosat_elixir` is no longer a runtime dependency.** Ash leaves the
+  choice of SAT solver to the app, and nothing in this library calls the
+  solver directly. Forcing a NIF on every host took that choice away from
+  hosts that use `simple_sat`.
+- **`:slack_dm` is experimental.** It is planned to move to its own package,
+  `ash_dispatch_slack`, once transports can be added from outside this
+  library (planned for 0.11). Its configuration may change on the way: one
+  bot token per deployment cannot serve tenants that each install the app in
+  their own Slack workspace.
+- **A manual run of the publish workflow publishes only from `main`.**
+
+### Documentation
+
+- References to 0.9.4 in moduledocs and guides now say 0.10.0. References to
+  a specific 0.9.4-rc are kept as they were, because those versions are on
+  Hex.
+- `AshDispatch.Transports.SlackDM` now says that the enqueue-time uniqueness
+  holds only while Oban keeps the completed job. Once the pruner removes the
+  job, the worker's receipt check is what stops a second post.
+
+### A note on the scoped-counter fix in 0.9.4-rc.10
+
+Every stable release up to and including 0.9.3 has the bug that rc.10 fixed:
+a counter with `scope:` broadcast 0. If you declared a scoped counter,
+0.10.0 is the first stable release where it answers its real number.
+
 ## [0.9.4-rc.10] - 2026-12-01
 
 ### A counter read the same way twice

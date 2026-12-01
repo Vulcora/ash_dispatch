@@ -35,7 +35,7 @@ envelope the backend would receive: `to`, `from`, `reply_to`, `subject`,
 straight to `render/3`. `locale:` renders in a given locale.
 
 The ManualTrigger `:preview` action takes `locale` and `variant` too (since
-0.9.4), so a panel built on it can offer the same choices rather than only
+0.10.0), so a panel built on it can offer the same choices rather than only
 the renderer behind it being able to:
 
 ```elixir
@@ -115,7 +115,7 @@ resource flattens it onto the row as `name`, `description`, `trigger`,
 
 The callback is optional and is **not** defaulted by `use AshDispatch.Event`,
 so an event that does not write one is listed exactly as it was before
-0.9.4 — with `nil` where this would be, and every other field unchanged.
+0.10.0 — with `nil` where this would be, and every other field unchanged.
 
 ### The same path as the send
 
@@ -198,7 +198,7 @@ end
 A preview never runs `generate_send_variables/2`, so a letter whose template
 prints a minted value — a reset link, an invitation token — had nowhere to get
 a plausible one, and events smuggled them into the data under a key. Answer
-both instead (since 0.9.4):
+both instead (since 0.10.0):
 
 ```elixir
 @impl true
@@ -328,7 +328,7 @@ Two things it does **not** freeze, and one of them will fail an equality
 assertion:
 
 - **`inserted_at` and `updated_at`.** See below: they are Ash's, not this
-  library's, and moving them is 0.10.0 (BACKLOG 13).
+  library's, and moving them is 0.11.0 (BACKLOG 13).
 - **The Resend webhook's timestamp tolerance.** That compares our wall clock
   against the sender's to reject a replayed signature, so it stays on
   `System.system_time/1` on purpose. Pass `now:` to
@@ -369,7 +369,7 @@ Three clocks are involved, and one of them is now yours:
 | Written by | Clock | Can a host supply it? |
 |---|---|---|
 | `occurred_at`, `sent_at`, `read_at`, `seen_at`, `archived_at`, `last_retry_at`, the retry/scrub/stranded cut-offs, `Context`'s `:now` | `AshDispatch.Clock` | **yes**, since 0.9.4-rc.4 |
-| `inserted_at`, `updated_at` | the BEAM, through Ash's `timestamps` macro | no — 0.10.0, BACKLOG 13 |
+| `inserted_at`, `updated_at` | the BEAM, through Ash's `timestamps` macro | no — 0.11.0, BACKLOG 13 |
 | the column DEFAULT, for a non-Ash `INSERT` | the database | no |
 
 `inserted_at` and `updated_at` are `writable?: false`, so an action cannot
@@ -411,7 +411,7 @@ narrower tool when only that dispatch should see a different time:
 AshDispatch.Dispatcher.dispatch("orders.created", %{order: order}, %{}, now: frozen)
 ```
 
-Moving the columns to `timestamptz` is a migration and therefore 0.10.0;
+Moving the columns to `timestamptz` is a migration and therefore 0.11.0;
 BACKLOG 13 has both halves.
 
 ## Strict templates

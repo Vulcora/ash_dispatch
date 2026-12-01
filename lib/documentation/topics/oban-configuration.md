@@ -103,9 +103,9 @@ config :my_app, Oban,
   queues: [mailer: 10]
 ```
 
-> #### These three only worked from 0.9.4 {: .warning}
+> #### These three only worked from 0.10.0 {: .warning}
 >
-> `email_queue:` was documented here before 0.9.4 and had no effect: the
+> `email_queue:` was documented here before 0.10.0 and had no effect: the
 > workers were bound to `:emails`, `:sms` and `:webhooks` at compile time. If
 > you set it and nothing moved, this is why.
 

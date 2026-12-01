@@ -12,7 +12,7 @@ defmodule AshDispatch.Transports.WebhookUrl do
     * the log, at every level, from `AshDispatch.Workers.SendWebhook`.
 
   `metadata.webhook_url_env` names an environment variable instead of carrying
-  the URL, the same option `AshDispatch.Transports.Webhook` has had since 0.9.4.
+  the URL, the same option `AshDispatch.Transports.Webhook` has had since 0.10.0.
   With it, the job carries only the NAME (`"webhook_url_env"`), and the worker
   reads the value when it sends. Rotating the URL then needs no recompile and
   no rewrite of queued jobs, and staging cannot post to production's channel

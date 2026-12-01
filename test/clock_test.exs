@@ -170,7 +170,7 @@ defmodule AshDispatch.ClockTest do
     # Ash's `timestamps` macro defaults both to the capture
     # `&DateTime.utc_now/0`, and that exact value is what ash_postgres matches
     # on to write `DEFAULT (now() AT TIME ZONE 'utc')`. Moving it changes what
-    # the next `mix ash.codegen` emits in every host, so it is 0.10.0. This
+    # the next `mix ash.codegen` emits in every host, so it is 0.11.0. This
     # test is the guard: it fails if someone "finishes the job".
     test "inserted_at and updated_at still carry Ash's own capture" do
       for resource <- [

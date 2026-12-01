@@ -42,14 +42,14 @@ defmodule AshDispatch.Resources.DeliveryReceipt.Base do
     when the consumer app needs ash_dispatch resources under a separate
     namespace (e.g., `table: "dispatch_delivery_receipts"`).
   - `:multitenancy` - `:context` puts receipts in one schema per tenant (since
-    0.9.4); see below. Absent, the resource declares no multitenancy and
+    0.10.0); see below. Absent, the resource declares no multitenancy and
     nothing in the library ever mentions a tenant to it.
-  - `:tenant_column` - `true` adds a nullable `tenant` column (since 0.9.4),
+  - `:tenant_column` - `true` adds a nullable `tenant` column (since 0.10.0),
     for a host that keeps receipts in the public schema and still wants to know
     which tenant a receipt was for.
   - `:reason_codes` - `true` makes `:skip`, `:mark_failed` and
     `:mark_failed_permanent` merge `content["reason_code"]` into the row, so
-    the reasons a letter was held back can be counted in SQL (since 0.9.4).
+    the reasons a letter was held back can be counted in SQL (since 0.10.0).
     **Off by default**: it is a write on three actions that did not write
     before, and `AshDispatch.Reason.of/1` gives you the counting without it by
     classifying the sentence. With it off these three actions are exactly what
@@ -59,7 +59,7 @@ defmodule AshDispatch.Resources.DeliveryReceipt.Base do
     have; `:uuid` uses `gen_random_uuid()`, which is built in. See
     `AshDispatch.Resources.PrimaryKey` and the Tenancy guide (since 0.9.4-rc.2).
 
-  ## Per-tenant receipts (0.9.4)
+  ## Per-tenant receipts (0.10.0)
 
       use AshDispatch.Resources.DeliveryReceipt.Base,
         repo: MyApp.Repo,
@@ -144,7 +144,7 @@ defmodule AshDispatch.Resources.DeliveryReceipt.Base do
 
     all_extensions = [AshStateMachine] ++ extra_extensions
 
-    # 0.9.4. Absent — which is every host before it — the resource declares no
+    # 0.10.0. Absent — which is every host before it — the resource declares no
     # multitenancy, and `AshDispatch.Tenancy.opts/2` therefore never hands it a
     # tenant: the DSL below is byte-for-byte what 0.9.3 generated.
     multitenancy_block = AshDispatch.Tenancy.Base.block(Keyword.get(opts, :multitenancy))
@@ -449,7 +449,7 @@ defmodule AshDispatch.Resources.DeliveryReceipt.Base do
           public?: true,
           description: "Locale used for template rendering (e.g., 'en', 'sv')"
 
-        # `tenant_column: true` only (0.9.4). Nothing is emitted otherwise, so
+        # `tenant_column: true` only (0.10.0). Nothing is emitted otherwise, so
         # a host that does not ask for it needs no migration.
         unquote(tenant_attribute)
 
@@ -459,7 +459,7 @@ defmodule AshDispatch.Resources.DeliveryReceipt.Base do
         # `DEFAULT (now() AT TIME ZONE 'utc')` into the migration. Anything
         # else there makes the next `mix ash.codegen` in every host emit an
         # `ALTER COLUMN ... DROP DEFAULT`, and a patch may not require a
-        # migration. BACKLOG 13 keeps it for 0.10.0.
+        # migration. BACKLOG 13 keeps it for 0.11.0.
         timestamps(public?: true)
       end
 

@@ -134,7 +134,7 @@ defmodule AshDispatch.ChannelResolver do
   - Keyword lists with channel fields
 
   Every field the runtime `AshDispatch.Channel` has is carried, `locale`,
-  `locale_from` and `locales` included. Until 0.9.4 those three were dropped
+  `locale_from` and `locales` included. Until 0.10.0 those three were dropped
   here by all three clauses, while `Dispatcher.resolve_channel_locale/3` read
   them and three guides taught declaring them — so a channel-level locale was
   silently the event's.

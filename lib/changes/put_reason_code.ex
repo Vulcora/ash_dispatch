@@ -27,7 +27,7 @@ defmodule AshDispatch.Changes.PutReasonCode do
   # `Ash.Type.Map` does not support atomic updates with expressions"). One
   # extra statement, server side, is the honest best available while the code
   # lives in `content`. A column of its own would make it one statement, and a
-  # column is a migration, which is 0.10.0 work.
+  # column is a migration, which is 0.11.0 work.
   #
   # And it runs AFTER the transaction, not after the action. An after_action
   # hook runs INSIDE the action's transaction, so a statement that fails there

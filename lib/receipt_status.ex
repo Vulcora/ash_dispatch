@@ -69,7 +69,7 @@ defmodule AshDispatch.ReceiptStatus do
 
   Not a mutex: `claim/2` decides when resuming is right. Use that.
 
-  `{:error, :unsupported}` for a receipt resource built before 0.9.4, which
+  `{:error, :unsupported}` for a receipt resource built before 0.10.0, which
   has no `:resume_sending` action.
   """
   @spec resume_sending(struct()) :: {:ok, struct()} | {:error, term()}
@@ -87,7 +87,7 @@ defmodule AshDispatch.ReceiptStatus do
   @doc """
   Whether `receipt`'s resource has the `:resume_sending` action at all.
 
-  `false` for every receipt resource built before 0.9.4. Public so a host can
+  `false` for every receipt resource built before 0.10.0. Public so a host can
   tell "this release cannot reclaim an interrupted send" from "it chose not
   to".
   """
@@ -121,7 +121,7 @@ defmodule AshDispatch.ReceiptStatus do
   marked the receipt `:sending` and then stopped without a result — the node
   went down, or Oban's lifeline put the job back. Reading that as "somebody
   else has this" completes the job green on a letter nobody sent, and leaves
-  the receipt in `:sending`, where no sweep looked before 0.9.4.
+  the receipt in `:sending`, where no sweep looked before 0.10.0.
 
   So: a receipt in `:sending` is reclaimed (`resume_sending/1`) when this is
   not the job's first attempt, and treated as another job's work when it is.
@@ -142,7 +142,7 @@ defmodule AshDispatch.ReceiptStatus do
           {:ok, updated}
 
         # TWO causes, and only these two, mean "deliver from the receipt as it
-        # stands": a receipt resource from before 0.9.4, which has no
+        # stands": a receipt resource from before 0.10.0, which has no
         # `:resume_sending` action at all, and a host that narrowed the
         # transition so `:sending` is not a source for it. In both the receipt
         # is already `:sending` and this attempt owns it, which is what 0.9.2
