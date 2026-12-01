@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0-rc.1] - 2026-12-01
+
+### Dependencies refreshed
+
+This changes `mix.lock` only. The library's code and its version
+requirements are the same as in rc.0, so nothing changes for a host, which
+resolves dependencies against its own lock.
+
+The library is now built and tested against current versions, including
+ash 3.38.1, ash_postgres 2.16.0, ash_sql 0.8.9, ash_state_machine 0.3.1,
+ecto 3.15.0, oban 2.24.2, req 0.7.5 and igniter 0.9.0. The previous lock
+held versions of ash, ash_postgres, ash_typescript, ecto, db_connection and
+decimal that have Hex security advisories. The new lock holds none.
+
+If `mix deps.get` in your own app reports advisories for these packages,
+update them there: `mix deps.update ash ash_postgres ecto db_connection
+decimal`.
+
 ## [0.10.0-rc.0] - 2026-12-01
 
 ### 0.9.4 becomes 0.10.0
