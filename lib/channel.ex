@@ -68,7 +68,8 @@ defmodule AshDispatch.Channel do
 
   @window_deprecation_key {__MODULE__, :window_deprecation_warned}
 
-  @type transport :: :email | :in_app | :discord | :sms | :slack | :webhook | atom()
+  @type transport ::
+          :email | :in_app | :discord | :sms | :slack | :slack_dm | :webhook | atom()
   @type audience :: :user | :admin | atom()
   # `{:window, map()}` is DEPRECATED — business-hours windows were never
   # implemented and the spec has always delivered immediately. It still

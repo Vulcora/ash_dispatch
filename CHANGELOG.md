@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.4-rc.10] - 2026-12-01
+
 ### A counter read the same way twice
 
 A counter is declared once and read twice: once to put a number on a screen,
@@ -62,6 +64,129 @@ to change.
   state of the world, written to the log on every single action. The
   synthesized channel is marked optional, which is what that warning already
   reads.
+
+## [0.9.4-rc.9] - 2026-11-29
+
+### Slack direct messages
+
+A new transport, `:slack_dm`, sends a notification to one person as a Slack
+direct message from the app's bot. It sits beside the webhook transport
+(`:slack`), which posts to a channel and is unchanged. No migration, and
+nothing moves for a host that does not declare a `:slack_dm` channel.
+
+### Added
+
+- **`:slack_dm`: a Slack DM, sent with a bot token.** The channel names the
+  environment variable that holds the token, `metadata: [bot_token_env:
+  "SLACK_BOT_TOKEN"]`, and the recipient's Slack user id comes from
+  `recipient_fields` (`slack_dm: [identifier: :slack_user_id]`). The worker,
+  `AshDispatch.Workers.SendSlackDM`, opens the DM with `conversations.open`
+  and posts with `chat.postMessage` — the text, plus `slack_blocks` when the
+  event has them — and reads Slack's `ok` field on both, because Slack answers
+  HTTP 200 to a call that failed. `ok: false` is a failure carrying Slack's own
+  error string (`user_not_found`, `invalid_auth`, `channel_not_found`,
+  `not_in_channel`, …) on the receipt, and is permanent: `:failed_permanent`,
+  no retry. A 429 snoozes the job for Slack's `Retry-After`; another 4xx is
+  permanent and a 5xx is retried, as in `SendWebhook`. Every string in
+  `slack_blocks` is interpolated like the text, so `{{id}}` in a block is
+  filled in. Runs in the webhook queue. See `AshDispatch.Transports.SlackDM`.
+- **The token is never kept.** The job args carry only the variable's name,
+  the worker reads the value when it sends, the receipt never holds it, and
+  every log line that includes something the worker did not write is scrubbed
+  of it.
+- **Nothing sent is a receipt that says why.** An unset variable, a channel
+  that names none, or a recipient without a Slack user id gives a `:skipped`
+  receipt with the reason, and nothing raises. A recipient without an id is
+  kept as a receipt rather than dropped, unlike other transports, because for
+  a DM it is the normal case and the receipt is where a host sees it.
+- **Never twice.** Each job carries an idempotency key for its (event,
+  recipient) receipt and is unique on it in every state, `:completed`
+  included; a receipt that is already sent, skipped or failed for good is
+  never posted again, and one left in `:sending` by an interrupted attempt is
+  not resumed. A `chat.postMessage` that gets no answer — a timeout or a
+  closed connection after the request was sent — may still have been posted,
+  so it is not retried either: the receipt becomes `:failed_permanent` with a
+  reason that says so. Only a network error that means the request never
+  reached Slack (a refused connection, an unresolved host) is retried. The one
+  case that can still, rarely, post twice is a 5xx from `chat.postMessage`,
+  which is retried like every 5xx.
+- **The sensitive-content scrub removes a Slack DM's blocks too.**
+  `AshDispatch.Workers.ScrubSensitiveContent` now subtracts `slack_blocks`
+  from a receipt's content along with the text, and picks up a receipt whose
+  only remaining copy is there.
+
+## [0.9.4-rc.8] - 2026-11-24
+
+### Content read back from the database
+
+A receipt's `content` is a JSONB column, so a receipt read back from the
+database has string keys. Two transports still read some of it by atom key
+only, and lost what the event had set: the email's own sender and the in-app
+notification's metadata (and, on a retry, its `invalidates`). Both now read
+through `ContentMap.get_content/2`, like the fields beside them. No migration,
+and nothing changes for a receipt whose content still has atom keys. From #65
+and #66; closes #64.
+
+### Fixed
+
+- **An event's own sender was lost whenever the receipt had been read back
+  from the database.** `content` is a JSONB column, so a reloaded receipt has
+  `"from"` and not `:from`, and `Transports.Email.get_from_field/1` read only
+  the atom key: the lookup missed and the configured default sender was used
+  instead. A host that sends from more than one address therefore had mail go
+  out from the wrong one for every event that is not `sensitive_content` —
+  those were unaffected, because a sensitive event's job carries no content
+  args and the worker reads the sender through `ContentMap` already. The
+  sender is read through `ContentMap.get_content/2` now, as the reply address
+  and the headers beside it always were, so both spellings answer. Nothing
+  changes for a receipt whose content still has atom keys.
+- **An in-app notification dropped the event's own metadata whenever the
+  receipt had been read back from the database.** `content` is a JSONB
+  column, so a reloaded receipt has `"metadata"` and not `:metadata`, and
+  `Transports.InApp` read only the atom key: whatever an event module adds
+  through `extra_content/2` was lost on the way to the notification, leaving
+  the idempotency key as the only way from a notification back to what it is
+  about. The metadata is read through `ContentMap.get_content/2` now, as the
+  title, message and the fields beside it always were, so both spellings
+  answer; the delivery priority is still added beside it rather than instead
+  of it. A retry reads its `invalidates` the same way, for the same reason —
+  a retry always works from a stored receipt. Nothing changes for a receipt
+  whose content still has atom keys.
+
+### A note on 0.9.4-rc.7
+
+rc.7 added a column to the receipt, `scheduled_for`, and in doing so broke
+this project's own rule that a patch release must not require a migration.
+The column is kept rather than withdrawn: hosts have already run the
+migration and read the field, and taking it away would cost them a second
+migration to arrive where they already are. The rule stands for the releases
+after it.
+
+## [0.9.4-rc.7] - 2026-11-23
+
+### What is about to go, and stopping it
+
+A surface that lists the mail about to go, and lets someone stop one, had to
+join Oban's table for the send time and had no way to stop a delivery except
+`:skip`, which left the job in the queue. Two additions close that.
+
+**One migration.** Unlike rc.6, this release adds a column: the receipt's
+`scheduled_for` (nullable). Run `mix ash.codegen` in the host and migrate. A
+receipt written before it has `scheduled_for` empty; nothing else changes for
+it. No behaviour moves for a host that does not call `:cancel`.
+
+### Added
+
+- **A receipt says when its job is due: `scheduled_for`.** Set when the receipt
+  moves to `:scheduled` (email, SMS, and a digest's lone email released on its
+  own), from the Oban job's own `scheduled_at`. Until now the send time lived
+  only in `oban_jobs`, so a surface listing what is about to go had to join
+  Oban's table. A new nullable column: run `mix ash.codegen` in the host.
+- **A delivery that has not gone yet can be stopped: `:cancel`.** The receipt
+  becomes `:skipped` with the reason, and its Oban job is cancelled so it never
+  runs (`AshDispatch.ReceiptStatus.cancel/2`). Only from `:pending`,
+  `:scheduled` or `:batched`; a receipt that is `:sending` is already on its
+  way. `:skip` stays as it was, for the paths that record a delivery held back.
 
 ## [0.9.4-rc.6] - 2026-11-23
 

@@ -34,6 +34,7 @@ defmodule AshDispatch.Transport.Registry do
     AshDispatch.Transports.Email,
     AshDispatch.Transports.Discord,
     AshDispatch.Transports.Slack,
+    AshDispatch.Transports.SlackDM,
     AshDispatch.Transports.SMS,
     AshDispatch.Transports.Push,
     AshDispatch.Transports.Webhook,
