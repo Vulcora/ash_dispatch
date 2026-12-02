@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0-rc.2] - 2026-12-02
+
+### Fixed
+
+- **Locales declared on a DSL event, or on its resource, reach the
+  catalogue.** `Preview.events/0` read a DSL event's channels as the DSL
+  stored them. A channel that declared no `locales` of its own was therefore
+  listed with `locales: []`, even when its event declared
+  `locales: ["sv", "en"]` or its resource had a `locales` block. A page or
+  generator built on the catalogue offered no language for those events.
+  The channels now inherit locales in the order channel > event > resource,
+  as `AshDispatch.Introspection` already did. A channel that declares its own
+  locales keeps them. An event with no locales anywhere is listed exactly as
+  before.
+
 ## [0.10.0-rc.1] - 2026-12-01
 
 ### Dependencies refreshed

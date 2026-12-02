@@ -32,6 +32,7 @@ defmodule AshDispatch.PreviewRenderTest do
       assert ids == [
                "booking.broken",
                "booking.confirmed",
+               "booking.localized",
                "booking.minted",
                "booking.reminder",
                "booking.texted",
