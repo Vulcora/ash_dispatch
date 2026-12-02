@@ -168,18 +168,21 @@ defmodule AshDispatch.EventRegistry do
   defp extract_events(resource) do
     # Get events from the dispatch section
     events = Spark.Dsl.Extension.get_entities(resource, [:dispatch])
+    resource_locales = resource_locales(events)
 
     events
     |> Enum.filter(&is_event_entity?/1)
     |> Enum.map(fn event ->
       event_id = event.event_id || Naming.event_id(resource, event.name)
+      event_locales = non_empty(Map.get(event, :locales)) || resource_locales
 
       %{
         event_id: event_id,
         name: event.name,
         module: resolve_module(event, resource),
         resource: resource,
-        channels: event.channels,
+        channels: inherit_locales(event.channels, event_locales),
+        locales: event_locales,
         content: event.content,
         metadata: event.metadata,
         trigger_on: event.trigger_on,
@@ -194,6 +197,40 @@ defmodule AshDispatch.EventRegistry do
 
       []
   end
+
+  # Locales cascade channel > event > resource, as in
+  # `AshDispatch.Introspection`. A channel that declares its own keeps them;
+  # one that declares none inherits the event's, or the resource's.
+  defp resource_locales(entities) do
+    Enum.find_value(entities, [], fn
+      %AshDispatch.Resource.Dsl.Locales{locales: locales} -> non_empty(locales)
+      _ -> nil
+    end)
+  end
+
+  defp inherit_locales(channels, []), do: channels
+
+  defp inherit_locales(channels, locales) when is_list(channels) do
+    Enum.map(channels, fn
+      [_ | _] = opts ->
+        if non_empty(Keyword.get(opts, :locales)),
+          do: opts,
+          else: Keyword.put(opts, :locales, locales)
+
+      %{} = channel ->
+        if non_empty(Map.get(channel, :locales)),
+          do: channel,
+          else: Map.put(channel, :locales, locales)
+
+      other ->
+        other
+    end)
+  end
+
+  defp inherit_locales(channels, _locales), do: channels
+
+  defp non_empty([_ | _] = list), do: list
+  defp non_empty(_), do: nil
 
   # Check if entity is an event (not AudiencePrefix, AudienceOverride, etc.)
   defp is_event_entity?(%{__struct__: struct}) do
