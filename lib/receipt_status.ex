@@ -45,6 +45,8 @@ defmodule AshDispatch.ReceiptStatus do
 
   alias AshDispatch.Tenancy
 
+  require Logger
+
   @doc """
   Marks a receipt as "sending" (delivery in progress).
 
@@ -240,13 +242,16 @@ defmodule AshDispatch.ReceiptStatus do
 
   - `receipt` - The delivery receipt struct
   - `reason` - Error reason (will be converted to string via `inspect/1`)
+  - `provider_response` - Optional map describing the provider's refusal,
+    stored on the receipt. Left out for a receipt resource whose action does
+    not accept it
 
   ## Returns
 
   The updated receipt (raises on failure since this is critical).
   """
-  @spec mark_failed(struct(), any()) :: struct()
-  def mark_failed(receipt, reason) do
+  @spec mark_failed(struct(), any(), map() | nil) :: struct()
+  def mark_failed(receipt, reason, provider_response \\ nil) do
     error_message =
       case reason do
         msg when is_binary(msg) -> msg
@@ -254,7 +259,10 @@ defmodule AshDispatch.ReceiptStatus do
       end
 
     receipt
-    |> changeset(:mark_failed, %{error_message: error_message})
+    |> changeset(
+      :mark_failed,
+      failure_attrs(receipt, :mark_failed, error_message, provider_response)
+    )
     |> Ash.update!(authorize?: false)
     |> remember(receipt)
   end
@@ -329,6 +337,32 @@ defmodule AshDispatch.ReceiptStatus do
     end
   rescue
     _ -> receipt
+  end
+
+  @doc """
+  Replaces the receipt's `provider_response` without a transition.
+
+  For something learned about a message after it was sent, such as a Slack
+  reaction on it. Never raises and never changes the status: a receipt that
+  could not be updated is logged and returned as it was.
+  """
+  @spec put_provider_response(struct(), map()) :: struct()
+  def put_provider_response(receipt, provider_response) when is_map(provider_response) do
+    receipt
+    |> changeset(:update, %{provider_response: provider_response})
+    |> Ash.update(authorize?: false)
+    |> case do
+      {:ok, updated} ->
+        Tenancy.remember(updated, Tenancy.of(receipt))
+
+      {:error, _reason} ->
+        Logger.warning("Receipt #{receipt.id}: provider_response could not be updated")
+        receipt
+    end
+  rescue
+    _ ->
+      Logger.warning("Receipt #{receipt.id}: provider_response could not be updated")
+      receipt
   end
 
   @doc """
@@ -438,17 +472,35 @@ defmodule AshDispatch.ReceiptStatus do
 
   - `receipt` - The delivery receipt struct
   - `error_message` - Final error message
+  - `provider_response` - Optional, as in `mark_failed/3`
 
   ## Returns
 
   The updated receipt (raises on failure since this is critical).
   """
-  @spec mark_failed_permanent(struct(), String.t()) :: struct()
-  def mark_failed_permanent(receipt, error_message) when is_binary(error_message) do
+  @spec mark_failed_permanent(struct(), String.t(), map() | nil) :: struct()
+  def mark_failed_permanent(receipt, error_message, provider_response \\ nil)
+      when is_binary(error_message) do
+    attrs = failure_attrs(receipt, :mark_failed_permanent, error_message, provider_response)
+
     receipt
-    |> changeset(:mark_failed_permanent, %{error_message: error_message})
+    |> changeset(:mark_failed_permanent, attrs)
     |> Ash.update!(authorize?: false)
     |> remember(receipt)
+  end
+
+  defp failure_attrs(_receipt, _action, error_message, nil), do: %{error_message: error_message}
+
+  defp failure_attrs(receipt, action, error_message, provider_response) do
+    case Ash.Resource.Info.action(receipt.__struct__, action) do
+      %{accept: accept} when is_list(accept) ->
+        if :provider_response in accept,
+          do: %{error_message: error_message, provider_response: provider_response},
+          else: %{error_message: error_message}
+
+      _ ->
+        %{error_message: error_message}
+    end
   end
 
   # Every transition in this module goes through these two, which is the whole

@@ -7,7 +7,8 @@ defmodule AshDispatch.Transports.SlackDM do
   This is a separate transport from `AshDispatch.Transports.Slack`, which posts
   to a channel through an incoming webhook and is unchanged. `:slack_dm` reaches
   one PERSON: each recipient gets the message in their own DM with the app's
-  bot.
+  bot. The same bot posts to a channel with
+  `AshDispatch.Transports.SlackChannel`.
 
   ## Experimental
 
@@ -178,7 +179,7 @@ defmodule AshDispatch.Transports.SlackDM do
   defp do_deliver(receipt, channel) do
     case job_args(receipt, channel) do
       {:ok, args} ->
-        {:ok, enqueue(receipt, channel, args)}
+        {:ok, enqueue(receipt, channel, args, SendSlackDM, "Slack DM")}
 
       {:skip, reason} ->
         Logger.warning("Slack DM transport: #{reason} for receipt #{receipt.id}, skipping")
@@ -264,9 +265,13 @@ defmodule AshDispatch.Transports.SlackDM do
     end
   end
 
-  defp enqueue(receipt, channel, args) do
+  @doc false
+  # Inserts the send job and marks the receipt. Shared with
+  # `AshDispatch.Transports.SlackChannel`, which names its own worker.
+  @spec enqueue(map(), Channel.t() | map(), map(), module(), String.t()) :: map()
+  def enqueue(receipt, channel, args, worker, label) do
     changeset =
-      SendSlackDM.new(
+      worker.new(
         args,
         [schedule_in: Email.schedule_seconds(channel)] ++
           AshDispatch.Transport.Queue.opts(channel)
@@ -274,11 +279,11 @@ defmodule AshDispatch.Transports.SlackDM do
 
     case Oban.insert(changeset) do
       {:ok, job} ->
-        Logger.info("Slack DM job #{job.id} enqueued for receipt #{receipt.id}")
+        Logger.info("#{label} job #{job.id} enqueued for receipt #{receipt.id}")
         scheduled(receipt, job)
 
       {:error, reason} ->
-        Logger.error("Failed to enqueue Slack DM job: #{inspect(reason)}")
+        Logger.error("Failed to enqueue #{label} job: #{inspect(reason)}")
         ReceiptStatus.mark_failed(receipt, "Failed to enqueue: #{inspect(reason)}")
     end
   end
@@ -303,8 +308,10 @@ defmodule AshDispatch.Transports.SlackDM do
     end
   end
 
-  defp put_tenant(args, nil), do: args
-  defp put_tenant(args, tenant), do: Map.put(args, "tenant", Tenancy.receipt_prefix(tenant))
+  @doc false
+  @spec put_tenant(map(), term()) :: map()
+  def put_tenant(args, nil), do: args
+  def put_tenant(args, tenant), do: Map.put(args, "tenant", Tenancy.receipt_prefix(tenant))
 
   @doc false
   # The text the DM carries. Shared with the worker.

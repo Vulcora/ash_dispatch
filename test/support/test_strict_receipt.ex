@@ -103,16 +103,20 @@ defmodule AshDispatch.Test.StrictReceipt do
       change transition_state(:sent)
     end
 
+    update :update do
+      accept [:provider_response, :error_message]
+    end
+
     update :mark_failed do
       require_atomic? false
-      accept [:error_message]
+      accept [:error_message, :provider_response]
       change transition_state(:failed)
       change {AshDispatch.Changes.PutReasonCode, []}
     end
 
     update :mark_failed_permanent do
       require_atomic? false
-      accept [:error_message]
+      accept [:error_message, :provider_response]
       change transition_state(:failed_permanent)
       change {AshDispatch.Changes.PutReasonCode, []}
     end

@@ -45,6 +45,7 @@ defmodule AshDispatch.Workers.SendSlackDM do
 
   alias AshDispatch.Delivery
   alias AshDispatch.ReceiptStatus
+  alias AshDispatch.SlackError
   alias AshDispatch.Transports.SlackDM
   alias AshDispatch.Workers.ScrubSensitiveContent
 
@@ -55,19 +56,37 @@ defmodule AshDispatch.Workers.SendSlackDM do
 
   @default_base_url "https://slack.com/api"
 
-  # Slack's own transient errors: `ok: false`, but "not now" rather than
-  # "not ever". Everything else Slack answers `ok: false` with is about the
-  # request itself, and sending it again gets the same answer.
-  @transient_errors ~w(internal_error fatal_error service_unavailable request_timeout)
-
   # Seconds to wait on a 429 that carries no usable Retry-After.
   @default_retry_after 60
 
   @impl Oban.Worker
-  def perform(%Oban.Job{args: args} = job) do
+  def perform(%Oban.Job{} = job) do
+    run(job, %{
+      label: "Slack DM",
+      address: &SlackDM.slack_user_id/1,
+      post: fn token, receipt, text ->
+        send_dm(token, receipt.recipient, text, SlackDM.blocks(receipt.content))
+      end
+    })
+  end
+
+  @doc false
+  # One Slack send job, from the receipt to its final state. Shared with
+  # `AshDispatch.Workers.SendSlackChannel`, so "never twice", the token and
+  # every answer from Slack are handled in one place. `delivery` is what
+  # differs:
+  #
+  #   * `:label` - what the log lines call it
+  #   * `:address` - `:ok` or `{:skip, reason}` for the receipt's recipient
+  #   * `:post` - `(token, receipt, text)`, the calls to Slack
+  #   * `:sent` - optional, `(sent_receipt, args)` once the receipt is `:sent`
+  #   * `:error_details` - optional, `true` stores Slack's error and its class
+  #     (`AshDispatch.SlackError`) in the failed receipt's `provider_response`
+  @spec run(Oban.Job.t(), map()) :: Oban.Worker.result()
+  def run(%Oban.Job{args: args} = job, delivery) do
     case AshDispatch.Tenancy.Job.receipt(args) do
       {:ok, receipt} ->
-        process(receipt, args, job.attempt)
+        process(receipt, args, job.attempt, delivery)
 
       {:cancel, reason} ->
         {:cancel, reason}
@@ -78,9 +97,11 @@ defmodule AshDispatch.Workers.SendSlackDM do
     end
   end
 
-  defp process(receipt, args, attempt) do
+  defp process(receipt, args, attempt, delivery) do
     if receipt.status in [:sent, :skipped, :failed_permanent] do
-      Logger.info("Slack DM receipt #{receipt.id} is already #{receipt.status}, not sent again")
+      Logger.info(
+        "#{delivery.label} receipt #{receipt.id} is already #{receipt.status}, not sent again"
+      )
 
       :ok
     else
@@ -90,43 +111,46 @@ defmodule AshDispatch.Workers.SendSlackDM do
           :ok
 
         :send ->
-          claim(receipt, args, attempt)
+          claim(receipt, args, attempt, delivery)
       end
     end
   end
 
   # `resume: false` whatever the attempt: a receipt left in `:sending` may
-  # already be in the person's DM, and Slack has no idempotency key of its own
-  # to make a second post harmless.
-  defp claim(receipt, args, attempt) do
+  # already be in Slack, and Slack has no idempotency key of its own to make a
+  # second post harmless.
+  defp claim(receipt, args, attempt, delivery) do
     case ReceiptStatus.claim(receipt, attempt: attempt, resume: false) do
       {:ok, claimed} ->
-        send_claimed(claimed, args)
+        send_claimed(claimed, args, delivery)
 
       :duplicate ->
         reason = "receipt is #{receipt.status}, possibly sent already; not sent again"
-        Logger.warning("Slack DM receipt #{receipt.id}: #{reason}")
+        Logger.warning("#{delivery.label} receipt #{receipt.id}: #{reason}")
         {:cancel, reason}
 
       {:error, reason} ->
-        Logger.error("Slack DM receipt #{receipt.id} could not be claimed: #{inspect(reason)}")
+        Logger.error(
+          "#{delivery.label} receipt #{receipt.id} could not be claimed: #{inspect(reason)}"
+        )
+
         {:error, reason}
     end
   end
 
-  defp send_claimed(receipt, args) do
+  defp send_claimed(receipt, args, delivery) do
     with {:ok, token} <- token(args),
-         :ok <- SlackDM.slack_user_id(receipt),
+         :ok <- delivery.address.(receipt),
          {:ok, text} <- text(receipt) do
-      deliver(receipt, token, text)
+      deliver(receipt, token, text, args, delivery)
     else
       {:skip, reason} ->
-        Logger.warning("Slack DM not sent for receipt #{receipt.id}: #{reason}")
+        Logger.warning("#{delivery.label} not sent for receipt #{receipt.id}: #{reason}")
         ReceiptStatus.mark_skipped(receipt, reason)
         :ok
 
       {:refuse, reason} ->
-        Logger.error("Slack DM refused for receipt #{receipt.id}: #{reason}")
+        Logger.error("#{delivery.label} refused for receipt #{receipt.id}: #{reason}")
         ReceiptStatus.mark_failed_permanent(receipt, reason)
         {:cancel, reason}
     end
@@ -151,15 +175,16 @@ defmodule AshDispatch.Workers.SendSlackDM do
     end
   end
 
-  defp deliver(receipt, token, text) do
-    case send_dm(token, receipt.recipient, text, SlackDM.blocks(receipt.content)) do
+  defp deliver(receipt, token, text, args, delivery) do
+    case delivery.post.(token, receipt, text) do
       {:ok, response} ->
-        ReceiptStatus.mark_sent(receipt, response)
-        Logger.info("Slack DM sent for receipt #{receipt.id} (ts=#{response.ts})")
+        sent = ReceiptStatus.mark_sent(receipt, response)
+        Logger.info("#{delivery.label} sent for receipt #{receipt.id} (ts=#{response.ts})")
+        if after_sent = delivery[:sent], do: after_sent.(sent, args)
         :ok
 
       {:error, failure} ->
-        failed(receipt, failure, token)
+        failed(receipt, failure, token, delivery)
     end
   end
 
@@ -206,13 +231,15 @@ defmodule AshDispatch.Workers.SendSlackDM do
   # same DM.
   @not_sent_reasons [:econnrefused, :nxdomain, :ehostunreach, :enetunreach]
 
-  defp uncertain({:error, %{kind: :transport, reason: reason} = failure}) do
+  @doc false
+  @spec uncertain({:ok, map()} | {:error, map()}) :: {:ok, map()} | {:error, map()}
+  def uncertain({:error, %{kind: :transport, reason: reason} = failure}) do
     if transport_reason(reason) in @not_sent_reasons,
       do: {:error, failure},
       else: {:error, %{failure | kind: :uncertain}}
   end
 
-  defp uncertain(result), do: result
+  def uncertain(result), do: result
 
   defp transport_reason(%{reason: reason}), do: reason
   defp transport_reason(reason), do: reason
@@ -290,14 +317,14 @@ defmodule AshDispatch.Workers.SendSlackDM do
     end
   end
 
-  defp failed(receipt, %{kind: :ratelimited, retry_after: seconds}, _token) do
+  defp failed(receipt, %{kind: :ratelimited, retry_after: seconds} = failure, token, delivery) do
     reason = "ratelimited: Slack asked to retry after #{seconds}s"
-    ReceiptStatus.mark_failed(receipt, reason)
-    Logger.warning("Slack DM for receipt #{receipt.id} #{reason}; snoozing")
+    ReceiptStatus.mark_failed(receipt, reason, details(failure, token, delivery))
+    Logger.warning("#{delivery.label} for receipt #{receipt.id} #{reason}; snoozing")
     {:snooze, seconds}
   end
 
-  defp failed(receipt, %{kind: :uncertain} = failure, token) do
+  defp failed(receipt, %{kind: :uncertain} = failure, token, delivery) do
     reason =
       scrub(
         "slack chat.postMessage: no answer (#{inspect(transport_reason(failure.reason))}) " <>
@@ -305,24 +332,34 @@ defmodule AshDispatch.Workers.SendSlackDM do
         token
       )
 
-    ReceiptStatus.mark_failed_permanent(receipt, reason)
-    Logger.warning("Slack DM uncertain for receipt #{receipt.id}: #{reason}")
+    ReceiptStatus.mark_failed_permanent(receipt, reason, details(failure, token, delivery))
+    Logger.warning("#{delivery.label} uncertain for receipt #{receipt.id}: #{reason}")
     {:cancel, reason}
   end
 
-  defp failed(receipt, failure, token) do
+  defp failed(receipt, failure, token, delivery) do
     reason = scrub(describe(failure), token)
+    details = details(failure, token, delivery)
 
     if permanent?(failure) do
-      ReceiptStatus.mark_failed_permanent(receipt, reason)
-      Logger.warning("Slack DM permanently rejected for receipt #{receipt.id}: #{reason}")
+      ReceiptStatus.mark_failed_permanent(receipt, reason, details)
+
+      Logger.warning(
+        "#{delivery.label} permanently rejected for receipt #{receipt.id}: #{reason}"
+      )
+
       {:cancel, reason}
     else
-      ReceiptStatus.mark_failed(receipt, reason)
-      Logger.error("Slack DM failed for receipt #{receipt.id}: #{reason}")
+      ReceiptStatus.mark_failed(receipt, reason, details)
+      Logger.error("#{delivery.label} failed for receipt #{receipt.id}: #{reason}")
       {:error, reason}
     end
   end
+
+  defp details(failure, token, %{error_details: true}),
+    do: SlackError.details(failure, &scrub(&1, token))
+
+  defp details(_failure, _token, _delivery), do: nil
 
   @doc """
   Whether a failure is permanent: sending the same request again would get
@@ -333,19 +370,26 @@ defmodule AshDispatch.Workers.SendSlackDM do
   5xx and network errors are not.
   """
   @spec permanent?(map()) :: boolean()
-  def permanent?(%{kind: :slack, error: error}), do: error not in @transient_errors
+  def permanent?(%{kind: :slack, error: error}), do: SlackError.class(error) != :transient
 
   def permanent?(%{kind: :http, status: status}),
     do: AshDispatch.Workers.SendWebhook.permanent?(%{status: status})
 
   def permanent?(_failure), do: false
 
-  defp describe(%{kind: :slack, error: error, method: method}), do: "slack #{method}: #{error}"
+  @doc false
+  @spec describe(map()) :: String.t()
+  # `conversations.join` was tried and refused: the error that stopped the
+  # message first, then why the bot could not let itself in.
+  def describe(%{join: join} = failure),
+    do: describe(Map.delete(failure, :join)) <> "; " <> describe(join)
 
-  defp describe(%{kind: :http, status: status, method: method}),
+  def describe(%{kind: :slack, error: error, method: method}), do: "slack #{method}: #{error}"
+
+  def describe(%{kind: :http, status: status, method: method}),
     do: "slack #{method}: HTTP #{status}"
 
-  defp describe(%{kind: :transport, reason: reason} = failure),
+  def describe(%{kind: :transport, reason: reason} = failure),
     do: "slack #{Map.get(failure, :method, "request")}: #{inspect(reason)}"
 
   @doc """

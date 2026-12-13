@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+Planned for 0.11.0.
+
+### Slack channel posts by your app's bot
+
+A new transport, `:slack_channel`, posts to a Slack channel with a bot token.
+It sits beside `:slack_dm` and uses the same client. `:slack`, the incoming
+webhook, and `:slack_dm` behave as before. No migration, and nothing moves for
+a host that does not declare a `:slack_channel` channel.
+
+Like `:slack_dm` it is experimental, and is planned to move to
+`ash_dispatch_slack` together with it.
+
+### Added
+
+- **`:slack_channel`.** The channel names the variable that holds the bot
+  token and the channel's id: `metadata: [bot_token_env: "SLACK_BOT_TOKEN",
+  channel_id: "C0123456789"]`. The token is read when the message is sent and
+  is never in the job args, the receipt or a log line. An event gives one post
+  and one receipt per channel, whatever its audience resolves to. See
+  `AshDispatch.Transports.SlackChannel`.
+- **Threads.** `slack_thread_ts` in the content answers an earlier post, and
+  `slack_reply_broadcast: true` also shows the answer in the channel. The sent
+  receipt holds the post's `ts`; `SlackChannel.thread_ts/1` gives the value a
+  later answer should use.
+- **Reactions.** `slack_reaction: "tada"` reacts to the post once it is sent,
+  and `SlackChannel.react/3` to one sent earlier. A reaction is a job of its
+  own: if it fails, the post is still `:sent`, and the outcome is on the
+  receipt under `provider_response["reactions"]`.
+- **The bot joins a public channel it is not in.** On `not_in_channel` it calls
+  `conversations.join` once and posts again.
+- **`AshDispatch.SlackError`** says which of Slack's error codes a person has
+  to fix (a revoked token, a channel without the bot) and which not. `of/1`
+  reads a failed `:slack_channel` or `:slack_dm` receipt. A `:slack_channel`
+  receipt also stores the code, word for word, and its class in
+  `provider_response`.
+- `ReceiptStatus.mark_failed/3` and `mark_failed_permanent/3` take an optional
+  `provider_response`, and `ReceiptStatus.put_provider_response/2` updates it
+  without a transition.
 
 ## [0.10.0-rc.1] - 2026-12-01
 

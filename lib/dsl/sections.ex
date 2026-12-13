@@ -147,7 +147,8 @@ defmodule AshDispatch.Dsl.Sections do
       target: AshDispatch.Dsl.Channel,
       schema: [
         transport: [
-          type: {:in, [:email, :in_app, :discord, :sms, :slack, :slack_dm, :webhook]},
+          type:
+            {:in, [:email, :in_app, :discord, :sms, :slack, :slack_dm, :slack_channel, :webhook]},
           required: true,
           doc: "Transport type for this channel"
         ],

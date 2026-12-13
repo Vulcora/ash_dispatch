@@ -105,6 +105,9 @@ Transports are delivery mechanisms:
 - `:in_app` - Create in-app notifications
 - `:discord` - Post to Discord webhooks
 - `:slack` - Post to Slack webhooks
+- `:slack_dm` - Slack direct messages, sent by your app's bot
+- `:slack_channel` - Post to a Slack channel as your app's bot, with threads
+  and reactions
 - `:sms` - Send SMS messages
 - `:push` - Web Push to the browser (declare as `optional: true` — a user
   who never granted notification permission is a soft-skip, not a failure)
@@ -427,6 +430,7 @@ Every transport below is built, and each one is one entry in
 | `:in_app` | a notification record, written synchronously | yes |
 | `:sms` | an Oban job, through your SMS backend (46elks supplied) | yes |
 | `:slack`, `:discord` | an Oban job, to a webhook URL | yes |
+| `:slack_dm`, `:slack_channel` | an Oban job, to Slack's Web API with a bot token | yes |
 | `:webhook` | an Oban job, to a URL of your own | yes |
 | `:push` | your push backend | yes |
 | `:broadcast` | a Phoenix PubSub topic | no — it reaches a topic, not a person |

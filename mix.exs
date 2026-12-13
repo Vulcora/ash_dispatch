@@ -165,7 +165,9 @@ defmodule AshDispatch.MixProject do
           AshDispatch.Transports.Webhook,
           AshDispatch.Transports.Discord,
           AshDispatch.Transports.Slack,
-          AshDispatch.Transports.SlackDM
+          AshDispatch.Transports.SlackDM,
+          AshDispatch.Transports.SlackChannel,
+          AshDispatch.SlackError
         ],
         "Email Backend": [
           AshDispatch.EmailBackend.Swoosh
@@ -180,6 +182,8 @@ defmodule AshDispatch.MixProject do
           AshDispatch.Workers.SendEmail,
           AshDispatch.Workers.SendWebhook,
           AshDispatch.Workers.SendSlackDM,
+          AshDispatch.Workers.SendSlackChannel,
+          AshDispatch.Workers.AddSlackReaction,
           AshDispatch.Workers.RetryFailedDeliveries,
           AshDispatch.Workers.Prune,
           AshDispatch.Workers.Stranded,
