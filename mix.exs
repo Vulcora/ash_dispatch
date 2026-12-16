@@ -1,7 +1,7 @@
 defmodule AshDispatch.MixProject do
   use Mix.Project
 
-  @version "0.10.0-rc.1"
+  @version "0.10.1"
   @description "Event-driven notification system for Ash Framework with multiple transport types"
   @source_url "https://github.com/Vulcora/ash_dispatch"
 
@@ -165,7 +165,9 @@ defmodule AshDispatch.MixProject do
           AshDispatch.Transports.Webhook,
           AshDispatch.Transports.Discord,
           AshDispatch.Transports.Slack,
-          AshDispatch.Transports.SlackDM
+          AshDispatch.Transports.SlackDM,
+          AshDispatch.Transports.SlackChannel,
+          AshDispatch.SlackError
         ],
         "Email Backend": [
           AshDispatch.EmailBackend.Swoosh
@@ -180,6 +182,8 @@ defmodule AshDispatch.MixProject do
           AshDispatch.Workers.SendEmail,
           AshDispatch.Workers.SendWebhook,
           AshDispatch.Workers.SendSlackDM,
+          AshDispatch.Workers.SendSlackChannel,
+          AshDispatch.Workers.AddSlackReaction,
           AshDispatch.Workers.RetryFailedDeliveries,
           AshDispatch.Workers.Prune,
           AshDispatch.Workers.Stranded,

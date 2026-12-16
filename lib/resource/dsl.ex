@@ -333,7 +333,8 @@ defmodule AshDispatch.Resource.Dsl do
           ## Channel Configuration
 
           **Required fields:**
-          - `transport`: :email | :in_app | :discord | :sms | :slack | :webhook
+          - `transport`: :email | :in_app | :discord | :sms | :slack | :slack_dm |
+            :slack_channel | :webhook
           - `audience`: :user | :admin | custom atom
 
           **Optional fields:**
@@ -447,6 +448,12 @@ defmodule AshDispatch.Resource.Dsl do
 
           **:discord / :slack transport:**
           - `message`: Message text
+
+          **:slack_dm / :slack_channel transport:**
+          - `message`: Message text
+          - `slack_blocks`: Block Kit blocks
+          - `slack_thread_ts`, `slack_reply_broadcast`, `slack_reaction`:
+            `:slack_channel` only, see `AshDispatch.Transports.SlackChannel`
 
           **:in_app metadata:**
           - `notification_type`: :info | :success | :warning | :error

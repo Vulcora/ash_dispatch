@@ -324,7 +324,11 @@ defmodule AshDispatch.Delivery.DeliveryModeTransportsTest do
     # The list is globbed rather than maintained: a transport or worker added
     # tomorrow is covered without anyone remembering to add it here.
     @send_points Path.wildcard("lib/workers/send_*.ex") ++
-                   ["lib/transports/in_app.ex", "lib/transports/push.ex"]
+                   [
+                     "lib/transports/in_app.ex",
+                     "lib/transports/push.ex",
+                     "lib/workers/add_slack_reaction.ex"
+                   ]
 
     test "the glob found the send points" do
       assert length(@send_points) >= 5, "expected the send workers, got #{inspect(@send_points)}"
@@ -334,7 +338,11 @@ defmodule AshDispatch.Delivery.DeliveryModeTransportsTest do
       missing =
         Enum.reject(@send_points, fn path ->
           source = File.read!(path)
-          source =~ "Delivery.verdict(receipt)" or source =~ "Delivery.mode_verdict(receipt)"
+
+          # `SendSlackDM.run/2` is another worker's whole send path, and that
+          # worker is in this list itself.
+          source =~ "Delivery.verdict(receipt)" or source =~ "Delivery.mode_verdict(receipt)" or
+            source =~ "SendSlackDM.run(job"
         end)
 
       assert missing == [], """

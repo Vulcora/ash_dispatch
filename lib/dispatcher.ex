@@ -21,6 +21,7 @@ defmodule AshDispatch.Dispatcher do
   - `:discord` → `AshDispatch.Transports.Discord` (async via Oban)
   - `:slack` → `AshDispatch.Transports.Slack` (async via Oban)
   - `:slack_dm` → `AshDispatch.Transports.SlackDM` (async via Oban)
+  - `:slack_channel` → `AshDispatch.Transports.SlackChannel` (async via Oban)
   - `:sms` → `AshDispatch.Transports.SMS` (async via Oban)
   - `:webhook` → `AshDispatch.Transports.Webhook` (async via Oban)
   - `:broadcast` → `AshDispatch.Transports.Broadcast` (lightweight, no receipt)
@@ -37,6 +38,7 @@ defmodule AshDispatch.Dispatcher do
   alias AshDispatch.Gate
   alias AshDispatch.Tenancy
   alias AshDispatch.Naming
+  alias AshDispatch.Transports.SlackChannel
   alias AshDispatch.Event.RecipientExtractor
   alias AshDispatch.Helpers.RecordReader
 
@@ -516,6 +518,14 @@ defmodule AshDispatch.Dispatcher do
   # addressed to the override. Without anyone resolved there is still a letter
   # to test, so the override address stands in for the recipient too.
   @spec recipients_for(Context.t(), AshDispatch.Channel.t(), map()) :: {Context.t(), list()}
+  def recipients_for(context, %{transport: :slack_channel} = channel, _event_config) do
+    # A Slack channel is one address, not a set of people: one post, one
+    # receipt, whatever the audience is called and however many people it
+    # would have resolved to. No user either, so one person's opt-out cannot
+    # silence the channel.
+    {apply_channel_load(context, channel), [SlackChannel.recipient(channel)]}
+  end
+
   def recipients_for(context, channel, event_config) do
     # Apply channel-level load (additional to event-level load)
     context = apply_channel_load(context, channel)
@@ -1063,6 +1073,19 @@ defmodule AshDispatch.Dispatcher do
   # extracted (e.g. SMS channel where the user has no phone_number), we
   # log + return `:skip` instead of crashing the whole dispatch — the
   # caller skips the receipt creation for this channel only.
+  #
+  # A `:slack_channel` is addressed by the channel's own `channel_id`, not by
+  # anything on a recipient.
+  defp extract_recipient_identifier(_recipient, %{transport: :slack_channel} = channel, _config) do
+    case SlackChannel.channel_id(channel) do
+      nil ->
+        if Map.get(channel, :optional, false), do: :skip, else: SlackChannel.missing_recipient()
+
+      id ->
+        id
+    end
+  end
+
   defp extract_recipient_identifier(recipient, channel, event_config) do
     RecipientExtractor.extract_identifier(
       recipient,
@@ -1130,6 +1153,8 @@ defmodule AshDispatch.Dispatcher do
   end
 
   # Extract recipient name using RecipientExtractor (returns nil if not configured)
+  defp extract_recipient_name(_recipient, %{transport: :slack_channel}, _event_config), do: nil
+
   defp extract_recipient_name(recipient, channel, event_config) do
     RecipientExtractor.extract_name(
       recipient,
@@ -1608,10 +1633,11 @@ defmodule AshDispatch.Dispatcher do
           |> maybe_put(:notification_message, text)
           |> Map.put(:webhook_url, channel.webhook_url)
 
-        :slack_dm ->
+        transport when transport in [:slack_dm, :slack_channel] ->
           # The same body keys as `:slack` above, and no webhook URL: a DM is
-          # addressed by the recipient's Slack user id and a bot token the
-          # worker reads from the environment. `slack_blocks` with every string in
+          # addressed by the recipient's Slack user id, a channel post by the
+          # channel's id, and both with a bot token the worker reads from the
+          # environment. `slack_blocks` with every string in
           # them interpolated, so a `{{variable}}` in a block is filled in the
           # same way as in the text.
           text =
@@ -1624,6 +1650,7 @@ defmodule AshDispatch.Dispatcher do
           |> maybe_put(:message, text)
           |> maybe_put(:notification_message, text)
           |> maybe_put(:slack_blocks, interpolate_blocks(content_config[:slack_blocks], context))
+          |> put_slack_channel_content(transport, content_config, context)
 
         :sms ->
           # See `:discord` above for why `maybe_put`.
@@ -1988,6 +2015,23 @@ defmodule AshDispatch.Dispatcher do
 
   defp interpolate(value, _context), do: value
 
+  # What only a channel post has: the thread it answers in and the reaction it
+  # gets. A thread or reaction that renders to an empty string is the same as
+  # none, so `"{{thread_ts}}"` with no value starts a new thread.
+  defp put_slack_channel_content(content, :slack_channel, config, context) do
+    content
+    |> maybe_put(:slack_thread_ts, blank_to_nil(interpolate(config[:slack_thread_ts], context)))
+    |> maybe_put(:slack_reply_broadcast, config[:slack_reply_broadcast])
+    |> maybe_put(:slack_reaction, blank_to_nil(interpolate(config[:slack_reaction], context)))
+  end
+
+  defp put_slack_channel_content(content, _transport, _config, _context), do: content
+
+  defp blank_to_nil(value) when is_binary(value),
+    do: if(String.trim(value) == "", do: nil, else: value)
+
+  defp blank_to_nil(value), do: value
+
   # Block Kit blocks are nested lists and maps; only their string VALUES are
   # templates. Keys (`"type"`, `"text"`) and non-strings are left as they are.
   defp interpolate_blocks(blocks, context) when is_list(blocks),
@@ -2168,7 +2212,7 @@ defmodule AshDispatch.Dispatcher do
             notification_type: get_notification_type(module, context)
           }
 
-        transport when transport in [:slack, :slack_dm, :discord] ->
+        transport when transport in [:slack, :slack_dm, :slack_channel, :discord] ->
           # The other half of the same mismatch the inline branches carried.
           # These two transports read the body from `:notification_message` —
           # Slack's `"text"`, Discord's `"content"` — and both fell through to

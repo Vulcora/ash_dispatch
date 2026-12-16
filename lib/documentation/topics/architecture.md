@@ -316,6 +316,7 @@ message = get_content(receipt.content, :message)
 - `AshDispatch.Transports.Discord`
 - `AshDispatch.Transports.Slack`
 - `AshDispatch.Transports.SlackDM`
+- `AshDispatch.Transports.SlackChannel`
 
 ---
 
