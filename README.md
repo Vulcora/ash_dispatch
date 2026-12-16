@@ -128,7 +128,7 @@ mix ash.migrate
 ```elixir
 def deps do
   [
-    {:ash_dispatch, "~> 0.10.0-rc.0"}
+    {:ash_dispatch, "~> 0.10.0"}
   ]
 end
 ```

@@ -7,7 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.10.0-rc.2] - 2026-12-02
+## [0.10.0] - 2026-12-16
+
+The first stable release of the series that began as 0.9.4-rc.0. Compared with
+0.10.0-rc.1 it has one fix, below. Compared with 0.9.3 it brings:
+
+- the tenant carried through the whole flow;
+- a new column on the receipt, `scheduled_for`;
+- new public modules: `AshDispatch.Counters`, `AshDispatch.Sample`, the
+  pruning worker and the Resend webhook plug;
+- a new transport, `:slack_dm`, which is experimental;
+- a scoped counter (`scope:`) that broadcasts its real number instead of 0.
+
+The 0.10.0-rc and 0.9.4-rc entries below describe each change.
+
+### Upgrading from 0.9.3
+
+- Change the requirement to `{:ash_dispatch, "~> 0.10.0"}`.
+- Run `mix ash.codegen` and migrate: the receipt gained `scheduled_for`.
+- Read the 0.9.4-rc.0 to rc.10 entries below; each one says what it needs
+  from a host.
+
+### Upgrading from 0.9.4-rc.10 or 0.10.0-rc
+
+Change the version. Nothing else.
 
 ### Fixed
 
