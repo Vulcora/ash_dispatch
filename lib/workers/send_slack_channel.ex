@@ -57,7 +57,8 @@ defmodule AshDispatch.Workers.SendSlackChannel do
 
     body =
       %{"channel" => receipt.recipient, "text" => text}
-      |> put_blocks(SlackDM.blocks(receipt.content))
+      |> put_list("blocks", SlackDM.blocks(receipt.content))
+      |> put_list("attachments", SlackChannel.attachments(receipt.content))
       |> Map.merge(thread)
 
     posted =
@@ -76,8 +77,8 @@ defmodule AshDispatch.Workers.SendSlackChannel do
     end
   end
 
-  defp put_blocks(body, nil), do: body
-  defp put_blocks(body, blocks), do: Map.put(body, "blocks", blocks)
+  defp put_list(body, _field, nil), do: body
+  defp put_list(body, field, list), do: Map.put(body, field, list)
 
   @doc false
   # Runs `call`; when Slack answers `not_in_channel`, joins the channel and

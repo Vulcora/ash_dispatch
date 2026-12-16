@@ -199,6 +199,18 @@ defmodule AshDispatch.Workers.ScrubSensitiveContentPostgresTest do
     assert content == %{}
   end
 
+  test "picks up a receipt whose only remaining copy is slack_attachments" do
+    receipt!(1,
+      body_text: @marker,
+      body_html: nil,
+      content: ~s({"slack_attachments": [{"color": "#2EB67D", "fallback": "123456"}]})
+    )
+
+    assert scrub() == 1
+    assert {@marker, nil, content} = row(1)
+    assert content == %{}
+  end
+
   test "picks up a receipt whose only remaining copy is notification_message" do
     # What a receipt scrubbed by a version that did not know the key looks
     # like: `message` gone, `notification_message` left behind. The where
