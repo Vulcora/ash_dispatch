@@ -191,6 +191,20 @@ defmodule AshDispatch.Transports.SlackChannelTest do
       assert posted["blocks"] == blocks
     end
 
+    test "attachments go with the text and the blocks" do
+      slack()
+      blocks = [%{"type" => "section", "text" => %{"type" => "mrkdwn", "text" => "*Paid*"}}]
+      attachments = [%{"color" => "#2EB67D", "fallback" => "Paid", "blocks" => blocks}]
+      content = %{"slack_blocks" => blocks, "slack_attachments" => attachments}
+
+      assert :ok = SendSlackChannel.perform(job(receipt!(content)))
+
+      assert_received {:slack, "chat.postMessage", posted, _}
+      assert posted["text"] == "Order 1 was paid"
+      assert posted["blocks"] == blocks
+      assert posted["attachments"] == attachments
+    end
+
     test "a receipt already sent, or interrupted while sending, is not posted again" do
       slack()
       receipt = receipt!()
@@ -254,7 +268,8 @@ defmodule AshDispatch.Transports.SlackChannelTest do
         slack_thread_ts: "{{thread_ts}}",
         slack_reply_broadcast: true,
         slack_reaction: "{{emoji}}",
-        slack_blocks: [%{type: "section", text: %{type: "mrkdwn", text: "*{{id}}*"}}]
+        slack_blocks: [%{type: "section", text: %{type: "mrkdwn", text: "*{{id}}*"}}],
+        slack_attachments: [%{color: "#2EB67D", fallback: "Paid {{id}}"}]
       }
 
       context = context(%{thread_ts: @parent, emoji: "tada", id: "A-17"})
@@ -267,6 +282,8 @@ defmodule AshDispatch.Transports.SlackChannelTest do
       assert attrs.content.slack_reply_broadcast == true
       assert attrs.content.slack_reaction == "tada"
       assert [%{text: %{text: "*A-17*"}}] = attrs.content.slack_blocks
+
+      assert [%{color: "#2EB67D", fallback: "Paid A-17"}] = attrs.content.slack_attachments
 
       # No earlier post to answer: a new thread, not an answer to "".
       assert {:ok, attrs} =

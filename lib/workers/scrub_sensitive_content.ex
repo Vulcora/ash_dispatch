@@ -144,7 +144,8 @@ defmodule AshDispatch.Workers.ScrubSensitiveContent do
   # receipts scrubbed before 0.8.7, and receipts scrubbed before
   # `notification_message` was named here, lose the copy too. A Slack DM
   # receipt (`:slack_dm`, 0.9.4-rc.9) can also hold its text in
-  # `slack_blocks`, which is rendered content like the rest and goes with it.
+  # `slack_blocks`, and a Slack receipt in `slack_attachments`, which are
+  # rendered content like the rest and go with it.
   def scrub_query(table, event_ids, cutoff, stranded_cutoff) do
     from(r in table,
       where: r.event_id in ^event_ids,
@@ -153,7 +154,7 @@ defmodule AshDispatch.Workers.ScrubSensitiveContent do
       where:
         (not is_nil(r.body_text) and r.body_text != ^@marker) or not is_nil(r.body_html) or
           fragment(
-            "(? \\?| array['html_body', 'text_body', 'message', 'notification_message', 'body', 'slack_blocks'])",
+            "(? \\?| array['html_body', 'text_body', 'message', 'notification_message', 'body', 'slack_blocks', 'slack_attachments'])",
             r.content
           ),
       update: [
@@ -162,7 +163,7 @@ defmodule AshDispatch.Workers.ScrubSensitiveContent do
           body_html: nil,
           content:
             fragment(
-              "(? - 'html_body' - 'text_body' - 'message' - 'notification_message' - 'body' - 'slack_blocks')",
+              "(? - 'html_body' - 'text_body' - 'message' - 'notification_message' - 'body' - 'slack_blocks' - 'slack_attachments')",
               r.content
             )
         ]

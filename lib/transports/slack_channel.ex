@@ -63,6 +63,9 @@ defmodule AshDispatch.Transports.SlackChannel do
 
     * `notification_message` (or `message`) — the text, always sent.
     * `slack_blocks` — Block Kit blocks (optional).
+    * `slack_attachments` — attachments (optional), as with
+      `AshDispatch.Transports.Slack`. A coloured bar beside blocks needs one:
+      `[%{color: "#2EB67D", blocks: [...]}]`.
     * `slack_thread_ts` — the `ts` of the post to answer (optional).
     * `slack_reply_broadcast` — `true` also shows a threaded answer in the
       channel. Ignored without `slack_thread_ts`.
@@ -270,6 +273,15 @@ defmodule AshDispatch.Transports.SlackChannel do
 
     case {get_content(response, :channel), get_content(response, :ts)} do
       {channel, ts} when is_binary(channel) and is_binary(ts) -> {channel, ts}
+      _ -> nil
+    end
+  end
+
+  @doc false
+  @spec attachments(map() | nil) :: list() | nil
+  def attachments(content) do
+    case get_content(content, :slack_attachments) do
+      attachments when is_list(attachments) and attachments != [] -> attachments
       _ -> nil
     end
   end

@@ -2020,6 +2020,7 @@ defmodule AshDispatch.Dispatcher do
   # none, so `"{{thread_ts}}"` with no value starts a new thread.
   defp put_slack_channel_content(content, :slack_channel, config, context) do
     content
+    |> maybe_put(:slack_attachments, interpolate_blocks(config[:slack_attachments], context))
     |> maybe_put(:slack_thread_ts, blank_to_nil(interpolate(config[:slack_thread_ts], context)))
     |> maybe_put(:slack_reply_broadcast, config[:slack_reply_broadcast])
     |> maybe_put(:slack_reaction, blank_to_nil(interpolate(config[:slack_reaction], context)))

@@ -452,7 +452,7 @@ defmodule AshDispatch.Resource.Dsl do
           **:slack_dm / :slack_channel transport:**
           - `message`: Message text
           - `slack_blocks`: Block Kit blocks
-          - `slack_thread_ts`, `slack_reply_broadcast`, `slack_reaction`:
+          - `slack_attachments`, `slack_thread_ts`, `slack_reply_broadcast`, `slack_reaction`:
             `:slack_channel` only, see `AshDispatch.Transports.SlackChannel`
 
           **:in_app metadata:**

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-16
+
+### Fixed
+
+- **`:slack_channel` posts `slack_attachments`.** The webhook transport
+  (`:slack`) always did, so an event moved from one to the other lost the
+  coloured card beside its text. Attachments in inline `content:` are
+  templates like the blocks, and `ScrubSensitiveContent` clears them with the
+  rest of a sensitive receipt's content.
+
 ## [0.10.1] - 2026-12-16
 
 ### Slack channel posts by your app's bot
