@@ -45,6 +45,44 @@ Like `:slack_dm` it is experimental, and is planned to move to
   `provider_response`, and `ReceiptStatus.put_provider_response/2` updates it
   without a transition.
 
+## [0.10.0] - 2026-12-16
+
+The first stable release of the series that began as 0.9.4-rc.0. Compared with
+0.10.0-rc.1 it has one fix, below. Compared with 0.9.3 it brings:
+
+- the tenant carried through the whole flow;
+- a new column on the receipt, `scheduled_for`;
+- new public modules: `AshDispatch.Counters`, `AshDispatch.Sample`, the
+  pruning worker and the Resend webhook plug;
+- a new transport, `:slack_dm`, which is experimental;
+- a scoped counter (`scope:`) that broadcasts its real number instead of 0.
+
+The 0.10.0-rc and 0.9.4-rc entries below describe each change.
+
+### Upgrading from 0.9.3
+
+- Change the requirement to `{:ash_dispatch, "~> 0.10.0"}`.
+- Run `mix ash.codegen` and migrate: the receipt gained `scheduled_for`.
+- Read the 0.9.4-rc.0 to rc.10 entries below; each one says what it needs
+  from a host.
+
+### Upgrading from 0.9.4-rc.10 or 0.10.0-rc
+
+Change the version. Nothing else.
+
+### Fixed
+
+- **Locales declared on a DSL event, or on its resource, reach the
+  catalogue.** `Preview.events/0` read a DSL event's channels as the DSL
+  stored them. A channel that declared no `locales` of its own was therefore
+  listed with `locales: []`, even when its event declared
+  `locales: ["sv", "en"]` or its resource had a `locales` block. A page or
+  generator built on the catalogue offered no language for those events.
+  The channels now inherit locales in the order channel > event > resource,
+  as `AshDispatch.Introspection` already did. A channel that declares its own
+  locales keeps them. An event with no locales anywhere is listed exactly as
+  before.
+
 ## [0.10.0-rc.1] - 2026-12-01
 
 ### Dependencies refreshed

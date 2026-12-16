@@ -84,6 +84,16 @@ defmodule AshDispatch.Test.Preview.Booking do
         [transport: :slack, audience: :user]
       ]
 
+    # Locales declared on the event, not on its channel: the channel inherits
+    # them (channel > event > resource), in the catalogue as on the send path.
+    event :localized,
+      trigger_on: :manual,
+      module: AshDispatch.Test.Preview.BookingLocalized,
+      locales: ["sv", "en"],
+      channels: [
+        [transport: :in_app, audience: :user]
+      ]
+
     # The same templates, and an event that declared no body at all.
     event :untexted,
       trigger_on: :manual,
@@ -201,5 +211,46 @@ defmodule AshDispatch.Test.CaptureBackend do
     end
 
     {:ok, %{id: "captured_#{System.unique_integer([:positive])}"}}
+  end
+end
+
+defmodule AshDispatch.Test.Preview.BookingLocalized do
+  @moduledoc false
+  # An event whose locales are declared on the event in the DSL, and whose
+  # one channel declares none.
+  use AshDispatch.Event
+
+  @impl true
+  def id, do: "booking.localized"
+
+  @impl true
+  def resource, do: AshDispatch.Test.Preview.Booking
+
+  @impl true
+  def data_key, do: :booking
+
+  @impl true
+  def recipients(%{data: %{booking: booking}}, _channel) do
+    [%{email: booking.guest_email, name: booking.guest_name}]
+  end
+
+  def recipients(_context, _channel), do: []
+
+  @impl true
+  def notification_title(_context, _channel), do: "Localized"
+
+  @impl true
+  def notification_message(_context, _channel), do: "Localized message"
+
+  @impl true
+  def sample_data do
+    %{
+      booking: %AshDispatch.Test.Preview.Booking{
+        id: "00000000-0000-0000-0000-000000000046",
+        reference: "B-LOCALIZED",
+        guest_name: "Localized Guest",
+        guest_email: "localized@example.com"
+      }
+    }
   end
 end
